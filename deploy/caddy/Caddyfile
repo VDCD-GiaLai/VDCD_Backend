@@ -1,0 +1,67 @@
+{
+	# Email nhận cảnh báo từ Let's Encrypt / ZeroSSL
+	email kensarzero13@gmail.com
+
+	# VPS đang chạy SSLH trên TCP 443 -> 8443 (không mở UDP 443),
+	# chỉ bật HTTP/1.1 & HTTP/2 để tránh quảng bá Alt-Svc HTTP/3 (QUIC) gây trễ kết nối.
+	servers {
+		protocols h1 h2
+		trusted_proxies static private_ranges
+	}
+}
+
+api.doimoisangtaogialai.vn, api.doimoisangtaogialai.com {
+	# Nén phản hồi tự động
+	encode zstd gzip
+
+	# Giới hạn kích thước payload tối đa (upload file/ảnh)
+	request_body {
+		max_size 15MB
+	}
+
+	# Bảo mật HTTP Headers ở tầng Edge
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Ghi log truy cập có xoay vòng tự động (tránh đầy ổ cứng VPS)
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 5
+			roll_keep_for 720h
+		}
+		format json
+	}
+
+	# Chỉ cho phép định tuyến vào /api/* và /public/*
+	@allowed_paths {
+		path /api/* /public/*
+	}
+
+	handle @allowed_paths {
+		reverse_proxy backend:3001 {
+			health_uri /api/v1/health
+			health_interval 5s
+			health_timeout 3s
+
+			header_up X-Real-IP {remote_host}
+
+			transport http {
+				keepalive 30s
+				keepalive_idle_conns 32
+				dial_timeout 10s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	# Chặn toàn bộ đường dẫn quét bot rác khác ngay tại tầng Reverse Proxy
+	handle {
+		respond 404
+	}
+}

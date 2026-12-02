@@ -3,17 +3,23 @@ name: Deploy to VPS
 on:
   push:
     branches: [deployment]
+  workflow_dispatch:
+
+concurrency:
+  group: production-vps-deploy
+  cancel-in-progress: false
 
 permissions:
+  contents: read
   statuses: write
 
 env:
   IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/vdcd-backend
 
 jobs:
-  # ─── Step 1: CI — Lint, Test, Build check ───────────────────
+  # ─── Step 1: CI — Lint, Test, Build & Migration Check ──────
   ci:
-    name: CI — Lint → Test → Build
+    name: CI — Lint → Test → Build → Migration Verify
     runs-on: ubuntu-latest
 
     services:
@@ -67,6 +73,16 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Verify production migrations on clean Postgres
+        run: pnpm migration:run:prod
+        env:
+          NODE_ENV: test
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: vdcd_test
+          DB_USER: vdcd_user
+          DB_PASSWORD: testpass
+
   # ─── Step 2: Build Docker image & push to registry ─────────
   docker:
     name: Build & Push Docker Image
@@ -79,6 +95,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate Caddyfile & Docker Compose syntax
+        run: |
+          docker run --rm -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          cp deploy/.env.production.example deploy/.env
+          docker compose -f deploy/docker-compose.prod.yml config -q
+          rm -f deploy/.env
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -108,25 +131,37 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ─── Step 3: Deploy to VPS via SSH ─────────────────────────
+  # ─── Step 3: Production Release to VPS (Caddy + Backup + Migrate + Health + Rollback) ─
   deploy:
     name: Deploy to VPS
     needs: docker
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout infrastructure configs
+        uses: actions/checkout@v4
+
+      - name: Bundle production infrastructure configs
+        id: bundle
+        run: |
+          # Chuẩn hóa LF cho toàn bộ script & config trước khi đóng gói lên Linux VPS
+          sed -i 's/\r$//' deploy/docker-compose.prod.yml deploy/caddy/Caddyfile deploy/scripts/backup.sh deploy/scripts/health-check.sh
+          B64=$(tar -C deploy -czf - docker-compose.prod.yml caddy/Caddyfile scripts/backup.sh scripts/health-check.sh | base64 -w0)
+          echo "infra_b64=$B64" >> "$GITHUB_OUTPUT"
+
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1
         env:
           DOCKER_USER: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASS: ${{ secrets.DOCKER_PASSWORD }}
+          INFRA_BUNDLE_B64: ${{ steps.bundle.outputs.infra_b64 }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
-          timeout: 180s
-          envs: DOCKER_USER,DOCKER_PASS
+          timeout: 300s
+          envs: DOCKER_USER,DOCKER_PASS,INFRA_BUNDLE_B64
           script: |
             set -e
 
@@ -134,56 +169,84 @@ jobs:
             IMAGE="${{ env.IMAGE_NAME }}"
             NEW_TAG="${{ github.sha }}"
             SHORT_SHA=$(echo "$NEW_TAG" | cut -c1-7)
+            DOMAIN="api.doimoisangtaogialai.vn"
 
-            echo "[DEPLOY] VDCD Backend — commit $SHORT_SHA"
+            echo "════════════════════════════════════════════════════════════"
+            echo "[DEPLOY] VDCD Production Release — commit $SHORT_SHA"
+            echo "════════════════════════════════════════════════════════════"
 
-            # Pre-deploy cleanup: free disk space BEFORE writing files or pulling new image.
-            # Safe: ONLY removes stopped containers, unused images, and build cache.
-            # NEVER touches Docker volumes (PostgreSQL/Redis data is 100% preserved).
-            echo "[PRE-CLEANUP] Freeing up disk space (preserving all volumes & running containers)..."
+            # ── [1/6] Safe Disk Garbage Collection ───────────────────────
+            # Chỉ dọn container đã dừng, image thừa và build cache;
+            # TUYỆT ĐỐI KHÔNG chạm vào Docker volumes (pgdata, redisdata, caddy_data).
+            echo "[1/6] Pre-deploy disk cleanup (volumes 100% preserved)..."
             docker container prune -f || true
-            docker image prune -af || true
+            docker image prune -af --filter "until=24h" || true
             docker builder prune -af || true
             journalctl --vacuum-size=100M 2>/dev/null || sudo journalctl --vacuum-size=100M 2>/dev/null || true
             apt-get clean 2>/dev/null || sudo apt-get clean 2>/dev/null || true
             df -h /
 
+            mkdir -p "$DEPLOY_DIR"/{caddy,scripts,backups,logs/{app,caddy,backup}}
             cd "$DEPLOY_DIR"
 
-            # Save current image tag for rollback
+            # Phát hiện cổng HTTPS host hiện tại (mặc định 8443 tương thích SSLH trên VPS)
+            DETECTED_HTTPS_PORT=$(docker port vdcd-caddy 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}') || true
+            if [ -z "$DETECTED_HTTPS_PORT" ]; then
+              DETECTED_HTTPS_PORT=$(docker port vdcd-nginx 443/tcp 2>/dev/null | head -n1 | awk -F: '{print $NF}') || true
+            fi
+            HTTPS_PORT="${DETECTED_HTTPS_PORT:-8443}"
+
+            # Đồng bộ bộ file cấu hình hạ tầng từ Git (docker-compose.prod.yml, Caddyfile, scripts)
+            echo "[SYNC] Syncing infrastructure configs to $DEPLOY_DIR..."
+            echo "$INFRA_BUNDLE_B64" | base64 -d | tar -xzf - -C "$DEPLOY_DIR"
+            chmod +x "$DEPLOY_DIR/scripts/backup.sh" "$DEPLOY_DIR/scripts/health-check.sh"
+
+            # Lưu image tag hiện tại để sẵn sàng auto-rollback nếu lỗi
             CURRENT_TAG=$(docker inspect --format='{{.Config.Image}}' vdcd-backend 2>/dev/null | awk -F: '{print $2}') || CURRENT_TAG="latest"
             echo "$CURRENT_TAG" > .last-deployed-tag 2>/dev/null || true
 
-            # Docker login
+            # ── [2/6] Pre-Deploy Automatic PostgreSQL Backup ─────────────
+            echo "[2/6] Creating pre-deploy PostgreSQL backup..."
+            "$DEPLOY_DIR/scripts/backup.sh" "pre_deploy_${SHORT_SHA}"
+
+            # ── [3/6] Pull Images & Run Safe Database Migrations ─────────
+            echo "[3/6] Pulling images & running database migrations..."
             echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
-
-            # Pull new image
-            echo "[PULL] Image: $IMAGE:$SHORT_SHA"
             docker pull "$IMAGE:$SHORT_SHA"
+            docker pull caddy:2-alpine
 
-            # Update .env with new image tag and Docker image name
+            # Đảm bảo Postgres & Redis đang healthy trước khi migrate
+            docker compose -f docker-compose.prod.yml up -d postgres redis
+
+            echo "[MIGRATE] Running production migrations before switching traffic..."
+            docker run --rm \
+              --network vdcd-backend \
+              --env-file .env \
+              -e DB_HOST=postgres \
+              "$IMAGE:$SHORT_SHA" \
+              node dist/database/run-migrations.js
+
+            # ── [4/6] Update Backend & Cutover Nginx -> Caddy ────────────
+            echo "[4/6] Updating .env & deploying backend + Caddy reverse proxy..."
             grep -q '^IMAGE_TAG=' .env && sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$SHORT_SHA|" .env || echo "IMAGE_TAG=$SHORT_SHA" >> .env
             grep -q '^DOCKER_IMAGE=' .env && sed -i "s|^DOCKER_IMAGE=.*|DOCKER_IMAGE=$IMAGE|" .env || echo "DOCKER_IMAGE=$IMAGE" >> .env
+            grep -q '^HTTPS_HOST_PORT=' .env || echo "HTTPS_HOST_PORT=$HTTPS_PORT" >> .env
 
-            # Deploy with zero-downtime
-            echo "[START] Starting new container..."
             docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate backend
 
-            # Wait for health check
-            echo "[HEALTH] Waiting for health check..."
+            echo "[HEALTH] Waiting for internal backend health check..."
             MAX_RETRIES=15
             RETRY_INTERVAL=4
             for i in $(seq 1 $MAX_RETRIES); do
               if docker exec vdcd-backend wget -qO- http://localhost:3001/api/v1/health > /dev/null 2>&1; then
-                echo "[OK] Health check passed (attempt $i/$MAX_RETRIES)"
+                echo "[OK] Backend health check passed (attempt $i/$MAX_RETRIES)"
                 break
               fi
               if [ "$i" -eq "$MAX_RETRIES" ]; then
-                echo "[FAIL] Health check failed after $MAX_RETRIES attempts"
+                echo "[FAIL] Backend health check failed after $MAX_RETRIES attempts"
                 echo "[ROLLBACK] Rolling back to previous version: $CURRENT_TAG"
                 sed -i "s|^IMAGE_TAG=.*|IMAGE_TAG=$CURRENT_TAG|" .env
                 docker compose -f docker-compose.prod.yml up -d --no-deps --force-recreate backend
-                echo "[HEALTH] Waiting for rollback health check..."
                 sleep 10
                 if docker exec vdcd-backend wget -qO- http://localhost:3001/api/v1/health > /dev/null 2>&1; then
                   echo "[OK] Rollback successful"
@@ -196,27 +259,77 @@ jobs:
               sleep $RETRY_INTERVAL
             done
 
-            # Cleanup old unused images (volumes are never touched)
-            echo "[CLEANUP] Cleaning up old unused images..."
+            # Gỡ bỏ cặp container cũ vdcd-nginx / vdcd-certbot (nếu còn tồn tại) để nhường cổng 80 & 8443 cho Caddy
+            if docker ps -a --format '{{.Names}}' | grep -Eq '^vdcd-(nginx|certbot)$'; then
+              echo "[CUTOVER] Stopping legacy vdcd-nginx / vdcd-certbot containers..."
+              docker rm -f vdcd-nginx vdcd-certbot 2>/dev/null || true
+            fi
+
+            # Khởi động Caddy và reload cấu hình không gián đoạn (Zero-downtime reload)
+            docker compose -f docker-compose.prod.yml up -d caddy
+            docker exec vdcd-caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || true
+
+            # ── [5/6] Verify Live HTTPS & Valid Unexpired SSL Certificate ─
+            echo "[5/6] Verifying HTTPS & auto-issued SSL certificate for $DOMAIN (port $HTTPS_PORT)..."
+            SSL_OK=0
+            for i in $(seq 1 15); do
+              if curl -fsS --max-time 8 --resolve "${DOMAIN}:${HTTPS_PORT}:127.0.0.1" "https://${DOMAIN}:${HTTPS_PORT}/api/v1/health" > /dev/null 2>&1; then
+                echo "[OK] Valid HTTPS & SSL certificate verified on attempt $i/15!"
+                SSL_OK=1
+                break
+              fi
+              echo "  Waiting for Caddy ACME TLS certificate issuance (attempt $i/15)..."
+              sleep 4
+            done
+
+            if [ "$SSL_OK" -ne 1 ]; then
+              echo "[ERROR] HTTPS / SSL verification failed! Caddy logs:"
+              docker logs --tail 50 vdcd-caddy || true
+              exit 1
+            fi
+
+            # ── [6/6] Ensure Production Cron Jobs & Post-Deploy Cleanup ──
+            echo "[6/6] Ensuring automated backup, watchdog & cleanup cron jobs..."
+            EXISTING_CRON=$(crontab -l 2>/dev/null || true)
+            UPDATED_CRON="$EXISTING_CRON"
+
+            if ! echo "$EXISTING_CRON" | grep -q "/opt/vdcd/scripts/backup.sh"; then
+              UPDATED_CRON="$UPDATED_CRON
+            0 2 * * * /opt/vdcd/scripts/backup.sh daily >> /opt/vdcd/logs/backup/cron.log 2>&1"
+            fi
+
+            if ! echo "$EXISTING_CRON" | grep -q "/opt/vdcd/scripts/health-check.sh"; then
+              UPDATED_CRON="$UPDATED_CRON
+            */5 * * * * /opt/vdcd/scripts/health-check.sh"
+            fi
+
+            if ! echo "$EXISTING_CRON" | grep -q "docker image prune"; then
+              UPDATED_CRON="$UPDATED_CRON
+            0 3 * * 0 docker image prune -af --filter 'until=168h' >> /opt/vdcd/logs/app/docker-prune.log 2>&1"
+            fi
+
+            if [ "$UPDATED_CRON" != "$EXISTING_CRON" ]; then
+              printf "%s\n" "$UPDATED_CRON" | sed 's/^[[:space:]]*//' | crontab - || true
+            fi
+
             docker image prune -af --filter "until=24h" || true
             df -h /
 
-            echo "[DONE] Deploy complete — $SHORT_SHA is live!"
+            echo "════════════════════════════════════════════════════════════"
+            echo "[DONE] Release $SHORT_SHA is LIVE with Auto-SSL via Caddy!"
+            echo "════════════════════════════════════════════════════════════"
 
       - name: Notify deploy result
         if: always()
         uses: actions/github-script@v7
         with:
           script: |
-            const status = '${{ job.status }}' === 'success' ? '[OK]' : '[FAIL]';
-            const sha = context.sha.substring(0, 7);
-            const message = `${status} **VPS Deploy** — \`${sha}\` — ${new Date().toISOString()}`;
-
+            const isSuccess = '${{ job.status }}' === 'success';
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
               sha: context.sha,
-              state: '${{ job.status }}' === 'success' ? 'success' : 'failure',
-              description: `Deploy ${'${{ job.status }}' === 'success' ? 'succeeded' : 'failed'}`,
+              state: isSuccess ? 'success' : 'failure',
+              description: `Deploy ${isSuccess ? 'succeeded' : 'failed'}`,
               context: 'deploy/vps'
             });
