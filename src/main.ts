@@ -20,6 +20,9 @@ async function bootstrap() {
     logger,
   });
 
+  // Trust reverse proxy (Caddy) so rate-limiting & client IP detection use X-Forwarded-For
+  app.set('trust proxy', 1);
+
   // Security
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cookieParser());
