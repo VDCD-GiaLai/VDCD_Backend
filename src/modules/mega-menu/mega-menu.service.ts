@@ -192,9 +192,15 @@ export class MegaMenuService {
   async getPublic(): Promise<MegaMenu> {
     const record = await this.getOrCreate();
     const sorted = this.sortItems(record);
-    const activeSolutions = sorted.solutions.filter(
-      (s) => s.isActive !== false,
-    );
+    const activeSolutions = sorted.solutions
+      .filter((s) => s.isActive !== false)
+      .map((s) => ({
+        ...s,
+        sections: (s.sections ?? []).map((sec) => ({
+          ...sec,
+          items: (sec.items ?? []).filter((it) => it.isActive !== false),
+        })),
+      }));
     const activeDefaultId = activeSolutions.some(
       (s) => s.id === sorted.defaultSolutionId,
     )
