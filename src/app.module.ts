@@ -37,6 +37,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { SearchModule } from './modules/search/search.module';
 import { PageBannerModule } from './modules/page-banner/page-banner.module';
 import { SlideDetailBlogModule } from './modules/slide-detail-blog/slide-detail-blog.module';
+import { MegaMenuModule } from './modules/mega-menu/mega-menu.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -63,6 +64,7 @@ import { SlideDetailBlogModule } from './modules/slide-detail-blog/slide-detail-
     OrganizationModule,
     SlideModule,
     SlideDetailBlogModule,
+    MegaMenuModule,
     PageBannerModule,
     ProvinceModule,
     PartnerModule,
