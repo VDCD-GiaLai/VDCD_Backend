@@ -36,6 +36,14 @@ export class MegaMenuSectionItemDto {
   @IsOptional()
   @IsString()
   href?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsString()
+  solutionId?: string | null;
 }
 
 export class MegaMenuSolutionSectionDto {
