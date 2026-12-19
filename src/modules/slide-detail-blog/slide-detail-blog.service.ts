@@ -94,14 +94,23 @@ export class SlideDetailBlogService {
   ): Promise<Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }> {
     const blog = await this.repo.findOne({
       where: { slug, isPublished: true },
-      select: SlideDetailBlogService.PUBLIC_SELECT,
+      relations: { slide: true },
     });
     if (!blog) {
       throw new NotFoundException(`Không tìm thấy bài viết '${slug}'`);
     }
     const sidebarConfig = extractSidebarConfig(blog.content);
     return {
-      ...blog,
+      id: blog.id,
+      title: blog.title,
+      slug: blog.slug,
+      subtitle: blog.subtitle,
+      excerpt: blog.excerpt,
+      heroImageUrl: blog.heroImageUrl || blog.slide?.imageUrl || null,
+      seoTitle: blog.seoTitle,
+      metaDescription: blog.metaDescription,
+      content: blog.content,
+      publishedAt: blog.publishedAt,
       ...(sidebarConfig !== undefined ? { sidebarConfig } : {}),
     };
   }
@@ -114,7 +123,7 @@ export class SlideDetailBlogService {
   ): Promise<Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }> {
     const blog = await this.repo.findOne({
       where: { slideId, isPublished: true },
-      select: SlideDetailBlogService.PUBLIC_SELECT,
+      relations: { slide: true },
     });
     if (!blog) {
       throw new NotFoundException(
@@ -123,7 +132,16 @@ export class SlideDetailBlogService {
     }
     const sidebarConfig = extractSidebarConfig(blog.content);
     return {
-      ...blog,
+      id: blog.id,
+      title: blog.title,
+      slug: blog.slug,
+      subtitle: blog.subtitle,
+      excerpt: blog.excerpt,
+      heroImageUrl: blog.heroImageUrl || blog.slide?.imageUrl || null,
+      seoTitle: blog.seoTitle,
+      metaDescription: blog.metaDescription,
+      content: blog.content,
+      publishedAt: blog.publishedAt,
       ...(sidebarConfig !== undefined ? { sidebarConfig } : {}),
     };
   }
@@ -318,6 +336,16 @@ export class SlideDetailBlogService {
 
     const saved = await this.repo.save(blog);
 
+    if (
+      !slide.ctaUrl ||
+      slide.ctaUrl === '__blog__' ||
+      slide.ctaUrl.startsWith('/slides/')
+    ) {
+      await this.slideRepo.update(slide.id, {
+        ctaUrl: `/slides/${saved.slug}`,
+      });
+    }
+
     // Confirm hero image upload
     if (dto.heroImageFileId) {
       this.uploadService
@@ -424,6 +452,21 @@ export class SlideDetailBlogService {
       blog.metaDescription = dto.metaDescription ?? null;
 
     const saved = await this.repo.save(blog);
+
+    if (blog.slideId) {
+      const parentSlide = await this.slideRepo.findOne({
+        where: { id: blog.slideId },
+      });
+      if (
+        parentSlide &&
+        (parentSlide.ctaUrl === '__blog__' ||
+          parentSlide.ctaUrl?.startsWith('/slides/'))
+      ) {
+        await this.slideRepo.update(parentSlide.id, {
+          ctaUrl: `/slides/${saved.slug}`,
+        });
+      }
+    }
 
     // Confirm new hero image upload
     if (dto.heroImageFileId && dto.heroImageFileId !== blog.heroImageFileId) {
