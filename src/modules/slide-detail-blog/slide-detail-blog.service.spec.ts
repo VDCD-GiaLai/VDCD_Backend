@@ -175,6 +175,28 @@ describe('SlideDetailBlogService — findBySlug (public)', () => {
     expect(result.heroImageUrl).toBe('https://ik.imagekit.io/vdcd/hero.jpg');
   });
 
+  it('should fallback heroImageUrl to parent slide imageUrl when blog heroImageUrl is null', async () => {
+    mockRepo.findOne.mockResolvedValueOnce({
+      ...PUBLISHED_BLOG,
+      slideId: 'slide-uuid-2',
+      heroImageUrl: null,
+    });
+    mockSlideRepo.findOne.mockResolvedValueOnce({
+      id: 'slide-uuid-2',
+      imageUrl: 'https://ik.imagekit.io/vdcd/slide-fallback.jpg',
+    });
+
+    const result = await service.findBySlug('so-hoa-du-lieu-dat-dai');
+
+    expect(result.heroImageUrl).toBe(
+      'https://ik.imagekit.io/vdcd/slide-fallback.jpg',
+    );
+    expect(mockSlideRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 'slide-uuid-2' },
+      select: { id: true, imageUrl: true },
+    });
+  });
+
   it('should return published blogs for findAllPublic', async () => {
     const mockQb = {
       select: jest.fn().mockReturnThis(),
@@ -193,10 +215,8 @@ describe('SlideDetailBlogService — findBySlug (public)', () => {
 
     expect(result.items).toHaveLength(1);
     expect(result.total).toBe(1);
-    expect(mockQb.where).toHaveBeenCalledWith(
-      'b.is_published = :isPublished',
-      { isPublished: true },
-    );
+    expect(mockQb.where).toHaveBeenCalledWith('b.is_published = :isPublished', {
+      isPublished: true,
+    });
   });
 });
-
