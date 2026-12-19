@@ -21,7 +21,9 @@ import {
 } from './validators/content.validator';
 import { BlogContent } from './types/blog-content.types';
 
-function extractSidebarConfig(content: any): Record<string, unknown> | undefined {
+function extractSidebarConfig(
+  content: any,
+): Record<string, unknown> | undefined {
   if (!content) return undefined;
   if (typeof content === 'string') {
     try {
@@ -31,7 +33,7 @@ function extractSidebarConfig(content: any): Record<string, unknown> | undefined
       return undefined;
     }
   }
-  return (content as any)?.sidebarConfig;
+  return content?.sidebarConfig;
 }
 
 @Injectable()
@@ -73,6 +75,7 @@ export class SlideDetailBlogService {
   /** Fields exposed in public API responses */
   private static readonly PUBLIC_SELECT = {
     id: true,
+    slideId: true,
     title: true,
     slug: true,
     subtitle: true,
@@ -84,6 +87,19 @@ export class SlideDetailBlogService {
     publishedAt: true,
   } as const;
 
+  private async resolveHeroImageUrl(
+    heroImageUrl?: string | null,
+    slideId?: string | null,
+  ): Promise<string | null> {
+    if (heroImageUrl) return heroImageUrl;
+    if (!slideId) return null;
+    const parentSlide = await this.slideRepo.findOne({
+      where: { id: slideId },
+      select: { id: true, imageUrl: true },
+    });
+    return parentSlide?.imageUrl ?? null;
+  }
+
   // -- Public (read) ------------------------------------------------
 
   /**
@@ -91,22 +107,28 @@ export class SlideDetailBlogService {
    */
   async findBySlug(
     slug: string,
-  ): Promise<Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }> {
+  ): Promise<
+    Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }
+  > {
     const blog = await this.repo.findOne({
       where: { slug, isPublished: true },
-      relations: { slide: true },
+      select: SlideDetailBlogService.PUBLIC_SELECT,
     });
     if (!blog) {
       throw new NotFoundException(`Không tìm thấy bài viết '${slug}'`);
     }
     const sidebarConfig = extractSidebarConfig(blog.content);
+    const heroImageUrl = await this.resolveHeroImageUrl(
+      blog.heroImageUrl,
+      blog.slideId,
+    );
     return {
       id: blog.id,
       title: blog.title,
       slug: blog.slug,
       subtitle: blog.subtitle,
       excerpt: blog.excerpt,
-      heroImageUrl: blog.heroImageUrl || blog.slide?.imageUrl || null,
+      heroImageUrl,
       seoTitle: blog.seoTitle,
       metaDescription: blog.metaDescription,
       content: blog.content,
@@ -120,10 +142,12 @@ export class SlideDetailBlogService {
    */
   async findBySlideId(
     slideId: string,
-  ): Promise<Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }> {
+  ): Promise<
+    Partial<SlideDetailBlog> & { sidebarConfig?: Record<string, unknown> }
+  > {
     const blog = await this.repo.findOne({
       where: { slideId, isPublished: true },
-      relations: { slide: true },
+      select: SlideDetailBlogService.PUBLIC_SELECT,
     });
     if (!blog) {
       throw new NotFoundException(
@@ -131,13 +155,17 @@ export class SlideDetailBlogService {
       );
     }
     const sidebarConfig = extractSidebarConfig(blog.content);
+    const heroImageUrl = await this.resolveHeroImageUrl(
+      blog.heroImageUrl,
+      blog.slideId || slideId,
+    );
     return {
       id: blog.id,
       title: blog.title,
       slug: blog.slug,
       subtitle: blog.subtitle,
       excerpt: blog.excerpt,
-      heroImageUrl: blog.heroImageUrl || blog.slide?.imageUrl || null,
+      heroImageUrl,
       seoTitle: blog.seoTitle,
       metaDescription: blog.metaDescription,
       content: blog.content,
@@ -177,10 +205,42 @@ export class SlideDetailBlogService {
       throw new NotFoundException('Không tìm thấy slide');
     }
 
-    const blog = await this.repo.findOne({
+    let blog = await this.repo.findOne({
       where: { slideId },
       relations: { slide: true },
     });
+
+    // On-demand heal if slide.ctaUrl points to /slides/<slug> that is attached to a slide without that ctaUrl
+    if (!blog && slide.ctaUrl) {
+      const normalizedCta = slide.ctaUrl
+        .trim()
+        .replace(/^https?:\/\/(www\.)?doimoisangtaogialai\.vn(?=\/|$)/i, '');
+      if (normalizedCta.startsWith('/slides/')) {
+        const targetSlug = normalizedCta
+          .slice('/slides/'.length)
+          .split(/[?#]/)[0];
+        if (targetSlug) {
+          const candidate = await this.repo.findOne({
+            where: { slug: targetSlug },
+            relations: { slide: true },
+          });
+          const ownerCta = candidate?.slide?.ctaUrl
+            ?.trim()
+            .replace(
+              /^https?:\/\/(www\.)?doimoisangtaogialai\.vn(?=\/|$)/i,
+              '',
+            );
+          if (candidate && ownerCta !== `/slides/${targetSlug}`) {
+            await this.repo.update(candidate.id, { slideId: slide.id });
+            blog = await this.repo.findOne({
+              where: { slideId: slide.id },
+              relations: { slide: true },
+            });
+          }
+        }
+      }
+    }
+
     if (!blog) {
       throw new NotFoundException('Slide chưa có bài viết chi tiết');
     }
@@ -412,7 +472,7 @@ export class SlideDetailBlogService {
         this.cleanupImages(orphanIds);
       }
 
-      const rawContent = (dto.content || {}) as Record<string, unknown>;
+      const rawContent = dto.content || {};
       const rawOldContent = (blog.content || {}) as Record<string, unknown>;
       const sidebarConfig =
         dto.sidebarConfig !== undefined
