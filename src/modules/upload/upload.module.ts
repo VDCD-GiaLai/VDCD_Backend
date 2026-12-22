@@ -5,6 +5,7 @@ import { memoryStorage } from 'multer';
 import { UploadTemp } from './entities/upload-temp.entity';
 import { UploadService } from './upload.service';
 import { UploadController } from './upload.controller';
+import { VideoService } from './video.service';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { UploadController } from './upload.controller';
       limits: { fileSize: 10 * 1024 * 1024 },
     }),
   ],
-  providers: [UploadService],
+  providers: [UploadService, VideoService],
   controllers: [UploadController],
   exports: [UploadService],
 })

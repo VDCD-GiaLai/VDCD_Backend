@@ -15,7 +15,12 @@ api.doimoisangtaogialai.vn, api.doimoisangtaogialai.com {
 	encode zstd gzip
 
 	# Giới hạn kích thước payload tối đa (upload file/ảnh)
-	request_body {
+	@video_upload path /api/v1/upload/video
+	@other_requests not path /api/v1/upload/video
+	request_body @video_upload {
+		max_size 210MB
+	}
+	request_body @other_requests {
 		max_size 15MB
 	}
 
