@@ -20,6 +20,7 @@ import {
   extractImageFileIds,
 } from '../../common/validators/document-content.validator';
 import { DocumentContent } from '../../common/types/document-content.types';
+import { SeoService, SEO_CATEGORY } from './seo.service';
 
 function extractSidebarConfig(
   content: any,
@@ -36,8 +37,7 @@ function extractSidebarConfig(
   return content?.sidebarConfig;
 }
 
-/** Bài SEO: chỉ vào được bằng link trực tiếp, không hiện trong danh sách công khai */
-export const SEO_CATEGORY = 'SEO';
+export { SEO_CATEGORY };
 
 @Injectable()
 export class ArticleService implements OnModuleInit {
@@ -48,6 +48,7 @@ export class ArticleService implements OnModuleInit {
     @InjectRepository(Article) private repo: Repository<Article>,
     private readonly uploadService: UploadService,
     private readonly dataSource: DataSource,
+    private readonly seo: SeoService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -426,7 +427,7 @@ export class ArticleService implements OnModuleInit {
 
     const sidebarConfig = extractSidebarConfig(article.content);
     return {
-      ...article,
+      ...(await this.seo.compose(article)),
       ...(sidebarConfig !== undefined ? { sidebarConfig } : {}),
       relatedArticles: (relatedArticles || []).filter(
         (a) => a.id !== article.id,
@@ -457,9 +458,14 @@ export class ArticleService implements OnModuleInit {
     }
     const sidebarConfig = extractSidebarConfig(article.content);
     if (sidebarConfig !== undefined) {
-      return { ...article, sidebarConfig } as Article;
+      return { ...(await this.seo.compose(article)), sidebarConfig } as Article;
     }
-    return article;
+    return this.seo.compose(article);
+  }
+
+  private async randomCover(tag: string): Promise<string | null> {
+    const covers = await this.seo.coverPool(tag);
+    return covers[Math.floor(Math.random() * covers.length)] ?? null;
   }
 
   /**
@@ -492,7 +498,11 @@ export class ArticleService implements OnModuleInit {
       slug,
       excerpt: dto.excerpt || null,
       content,
-      thumbnail: dto.thumbnail ?? null,
+      thumbnail:
+        dto.thumbnail ||
+        (dto.category === SEO_CATEGORY && dto.tags
+          ? await this.randomCover(dto.tags)
+          : null),
       thumbnailFileId: dto.thumbnailFileId ?? null,
       category: dto.category ?? null,
       tags: dto.tags ?? null,

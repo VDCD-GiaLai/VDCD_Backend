@@ -22,6 +22,8 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { ArticleService } from './article.service';
+import { SeoService } from './seo.service';
+import { ImportSeoDto, SeoWidgetConfigDto } from './dto/seo.dto';
 import { CreateArticleDto } from './dto/create-article.dto';
 import { UpdateArticleDto } from './dto/update-article.dto';
 import { ArticleFilterDto } from './dto/article-filter.dto';
@@ -37,7 +39,10 @@ import { Roles } from '../../common/decorators/roles.decorator';
 @Controller('articles')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class ArticleController {
-  constructor(private service: ArticleService) {}
+  constructor(
+    private service: ArticleService,
+    private seo: SeoService,
+  ) {}
 
   @Public()
   @Get()
@@ -94,6 +99,38 @@ export class ArticleController {
   @ApiOperation({ summary: 'Get links of all published SEO articles' })
   findSeoLinks() {
     return this.service.findSeoLinks();
+  }
+
+  @Get('seo-widgets')
+  @Roles('superadmin', 'editor', 'viewer')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get shared widget config of each SEO group' })
+  listSeoWidgets() {
+    return this.seo.listWidgets();
+  }
+
+  @Post('seo-widgets/preview')
+  @Roles('superadmin', 'editor', 'viewer')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Preview the items of an SEO group widget' })
+  previewSeoWidget(@Body() config: SeoWidgetConfigDto) {
+    return this.seo.resolveItems(config);
+  }
+
+  @Put('seo-widgets/:tag')
+  @Roles('superadmin', 'editor')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Save the widget config of an SEO group' })
+  saveSeoWidget(@Param('tag') tag: string, @Body() config: SeoWidgetConfigDto) {
+    return this.seo.saveWidget(tag, config);
+  }
+
+  @Post('seo-import')
+  @Roles('superadmin', 'editor')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Import SEO articles from HTML files' })
+  importSeo(@Body() dto: ImportSeoDto) {
+    return this.seo.importArticles(dto);
   }
 
   @Public()

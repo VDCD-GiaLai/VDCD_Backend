@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { NotFoundException } from '@nestjs/common';
+import { SeoService } from '../seo.service';
 import { ArticleService } from '../article.service';
 import { Article } from '../entities/article.entity';
 import { UploadService } from '../../upload/upload.service';
@@ -78,6 +79,13 @@ describe('Public Article API & Security (Phase 06)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ArticleService,
+        {
+          provide: SeoService,
+          useValue: {
+            compose: <T>(article: T) => Promise.resolve(article),
+            coverPool: () => Promise.resolve([]),
+          },
+        },
         { provide: getRepositoryToken(Article), useValue: repo },
         { provide: UploadService, useValue: uploadService },
         { provide: DataSource, useValue: dataSource },
