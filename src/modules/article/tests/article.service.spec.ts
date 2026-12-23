@@ -6,6 +6,7 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
+import { SeoService } from '../seo.service';
 import { ArticleService } from '../article.service';
 import { Article } from '../entities/article.entity';
 import { UploadService } from '../../upload/upload.service';
@@ -81,6 +82,13 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ArticleService,
+        {
+          provide: SeoService,
+          useValue: {
+            compose: <T>(article: T) => Promise.resolve(article),
+            coverPool: () => Promise.resolve([]),
+          },
+        },
         { provide: getRepositoryToken(Article), useValue: repo },
         { provide: UploadService, useValue: uploadService },
         { provide: DataSource, useValue: dataSource },
