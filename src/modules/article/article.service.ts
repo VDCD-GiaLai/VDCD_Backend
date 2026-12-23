@@ -36,6 +36,9 @@ function extractSidebarConfig(
   return content?.sidebarConfig;
 }
 
+/** Bài SEO: chỉ vào được bằng link trực tiếp, không hiện trong danh sách công khai */
+export const SEO_CATEGORY = 'SEO';
+
 @Injectable()
 export class ArticleService implements OnModuleInit {
   private readonly logger = new Logger(ArticleService.name);
@@ -141,7 +144,8 @@ export class ArticleService implements OnModuleInit {
       const qb = this.repo
         .createQueryBuilder('a')
         .select(selectFields)
-        .where('a.is_published = true');
+        .where('a.is_published = true')
+        .andWhere('a.category IS DISTINCT FROM :seo', { seo: SEO_CATEGORY });
 
       if (category) {
         qb.andWhere('a.category ILIKE :category', {
@@ -201,6 +205,23 @@ export class ArticleService implements OnModuleInit {
       limit,
       totalPages: Math.ceil(total / limit),
     };
+  }
+
+  /**
+   * Link của toàn bộ bài SEO đã xuất bản (dùng cho sitemap và trang admin).
+   */
+  findSeoLinks() {
+    return this.repo.find({
+      where: { category: SEO_CATEGORY, isPublished: true },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        tags: true,
+        updatedAt: true,
+      },
+      order: { tags: 'ASC', slug: 'ASC' },
+    });
   }
 
   /**
@@ -385,22 +406,23 @@ export class ArticleService implements OnModuleInit {
       article.content = { version: 1, blocks: [] };
     }
 
-    const relatedArticles = article.category
-      ? await this.repo.find({
-          where: { category: article.category, isPublished: true },
-          select: {
-            id: true,
-            title: true,
-            subtitle: true,
-            slug: true,
-            excerpt: true,
-            thumbnail: true,
-            publishedAt: true,
-          },
-          order: { publishedAt: 'DESC' },
-          take: 4,
-        })
-      : [];
+    const relatedArticles =
+      article.category && article.category !== SEO_CATEGORY
+        ? await this.repo.find({
+            where: { category: article.category, isPublished: true },
+            select: {
+              id: true,
+              title: true,
+              subtitle: true,
+              slug: true,
+              excerpt: true,
+              thumbnail: true,
+              publishedAt: true,
+            },
+            order: { publishedAt: 'DESC' },
+            take: 4,
+          })
+        : [];
 
     const sidebarConfig = extractSidebarConfig(article.content);
     return {

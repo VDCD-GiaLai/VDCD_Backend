@@ -32,6 +32,7 @@
     "seed:prod": "NODE_ENV=production ts-node -r tsconfig-paths/register src/database/seeds/index.ts",
     "seed:full": "ts-node -r tsconfig-paths/register src/database/seeds/full-database.seed.ts",
     "seed:full:prod": "NODE_ENV=production ts-node -r tsconfig-paths/register src/database/seeds/full-database.seed.ts",
+    "import:seo": "ts-node -r tsconfig-paths/register src/database/seeds/import-seo-articles.ts",
     "import:projects": "ts-node -r tsconfig-paths/register src/database/seeds/import-crawled-projects.ts"
   },
   "dependencies": {
