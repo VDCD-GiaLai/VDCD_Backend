@@ -90,6 +90,13 @@ export class ArticleController {
   }
 
   @Public()
+  @Get('seo-links')
+  @ApiOperation({ summary: 'Get links of all published SEO articles' })
+  findSeoLinks() {
+    return this.service.findSeoLinks();
+  }
+
+  @Public()
   @Get(':slug')
   @ApiOperation({
     summary: 'Get article by slug or ID',
