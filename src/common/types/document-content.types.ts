@@ -117,6 +117,56 @@ export interface CtaBlock {
   spacing?: BlockSpacing;
 }
 
+// ── 9. Widget Block (hộp liên kết nội dung) ──────────────────────
+export const WIDGET_VARIANTS = [
+  'list',
+  'grid',
+  'spot',
+  'steps',
+  'cover',
+  'slide',
+  'compact',
+  'zigzag',
+] as const;
+export const WIDGET_COLORS = [
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'navy',
+  'purple',
+  'pink',
+  'gray',
+  'black',
+] as const;
+
+export interface WidgetItem {
+  id: string;
+  title: string;
+  description?: string;
+  url: string;
+  imageUrl?: string;
+}
+
+export interface WidgetBlock {
+  id: string;
+  type: 'widget';
+  kicker?: string;
+  title?: string;
+  variant: (typeof WIDGET_VARIANTS)[number];
+  /** 'white' | 'none' | một màu trong WIDGET_COLORS | mã #rrggbb */
+  background: string;
+  tone: 'light' | 'solid';
+  accent: (typeof WIDGET_COLORS)[number];
+  radius: 'soft' | 'square';
+  showImage: boolean;
+  columns: number;
+  items: WidgetItem[];
+  spacing?: BlockSpacing;
+}
+
 // ── Union of all Blocks ──────────────────────────────────────────
 export type ContentBlock =
   | HeadingBlock
@@ -127,7 +177,8 @@ export type ContentBlock =
   | QuoteBlock
   | HighlightBlock
   | SectionBlock
-  | CtaBlock;
+  | CtaBlock
+  | WidgetBlock;
 
 /** Generic unified alias for ContentBlock */
 export type Block = ContentBlock;
@@ -167,6 +218,7 @@ export const BLOCK_TYPES = [
   'highlight',
   'section',
   'cta',
+  'widget',
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];

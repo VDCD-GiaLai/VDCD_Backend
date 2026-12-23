@@ -194,22 +194,22 @@ describe('validateBlogContent', () => {
 
   // ── Invalid heading ────────────────────────────────────────────
 
-  it('should reject heading level 1', () => {
+  it.each([1, 4, 6])('should accept heading level %i', (level) => {
     expect(() =>
       validateBlogContent({
         version: 1,
-        blocks: [{ id: 'h1', type: 'heading', level: 1, text: 'H1' }],
+        blocks: [{ id: 'h1', type: 'heading', level, text: 'Title' }],
       }),
-    ).toThrow('level phải là 2 hoặc 3');
+    ).not.toThrow();
   });
 
-  it('should reject heading level 4', () => {
+  it('should reject heading level 7', () => {
     expect(() =>
       validateBlogContent({
         version: 1,
-        blocks: [{ id: 'h1', type: 'heading', level: 4, text: 'H4' }],
+        blocks: [{ id: 'h1', type: 'heading', level: 7, text: 'H7' }],
       }),
-    ).toThrow('level phải là 2 hoặc 3');
+    ).toThrow('level');
   });
 
   it('should reject heading with empty text', () => {

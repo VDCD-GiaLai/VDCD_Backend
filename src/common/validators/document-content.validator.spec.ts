@@ -552,3 +552,42 @@ describe('DocumentContent Validator (Phase 04)', () => {
     });
   });
 });
+
+describe('validateDocumentContent: widget block', () => {
+  const widget = (patch: Record<string, unknown> = {}) => ({
+    version: 1,
+    blocks: [
+      {
+        id: 'w1',
+        type: 'widget',
+        variant: 'grid',
+        background: 'teal',
+        tone: 'solid',
+        accent: 'red',
+        radius: 'soft',
+        showImage: true,
+        columns: 5,
+        items: [{ id: 'i1', title: 'Mục', url: '/news/abc' }],
+        ...patch,
+      },
+    ],
+  });
+
+  it('accepts a valid widget, including a custom hex background', () => {
+    expect(() => validateDocumentContent(widget())).not.toThrow();
+    expect(() =>
+      validateDocumentContent(widget({ background: '#fde68a' })),
+    ).not.toThrow();
+  });
+
+  it.each([
+    [{ columns: 6 }],
+    [{ background: 'red;}body{display:none' }],
+    [{ items: [] }],
+    [{ items: [{ id: 'i1', title: 'x', url: 'javascript:alert(1)' }] }],
+    [{ items: [{ id: 'i1', title: 'x', url: 'data:image/png;base64,AA' }] }],
+    [{ items: [{ id: 'i1', title: '', url: '/a' }] }],
+  ])('rejects %j', (patch) => {
+    expect(() => validateDocumentContent(widget(patch))).toThrow();
+  });
+});
