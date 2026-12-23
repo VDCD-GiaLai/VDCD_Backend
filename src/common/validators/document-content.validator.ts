@@ -9,6 +9,8 @@ import {
   CURRENT_DOCUMENT_VERSION,
   BlockType,
   ListItem,
+  WIDGET_VARIANTS,
+  WIDGET_COLORS,
 } from '../types/document-content.types';
 
 // ── Security Check ────────────────────────────────────────────────
@@ -158,6 +160,9 @@ function validateBlock(
       break;
     case 'cta':
       validateCta(b, path);
+      break;
+    case 'widget':
+      validateWidget(b, path, seenIds);
       break;
   }
 }
@@ -437,6 +442,81 @@ function validateCta(b: Record<string, unknown>, path: string): void {
     throw new BadRequestException(`${path}: CtaBlock.url không được để trống`);
   }
   assertSafeText(b.url, `${path}.url`);
+}
+
+// ── 8b. Widget Validation ────────────────────────────────────────
+const WIDGET_URL = /^(https?:\/\/|\/|mailto:|tel:)/i;
+
+function validateWidget(
+  b: Record<string, unknown>,
+  path: string,
+  seenIds: Set<string>,
+): void {
+  const oneOf = (key: string, allowed: readonly unknown[]) => {
+    if (!allowed.includes(b[key])) {
+      throw new BadRequestException(`${path}: WidgetBlock.${key} không hợp lệ`);
+    }
+  };
+  oneOf('variant', WIDGET_VARIANTS);
+  oneOf('tone', ['light', 'solid']);
+  oneOf('accent', WIDGET_COLORS);
+  oneOf('radius', ['soft', 'square']);
+  oneOf('showImage', [true, false]);
+  oneOf('columns', [1, 2, 3, 4, 5]);
+
+  const bg = b.background;
+  if (
+    typeof bg !== 'string' ||
+    !(
+      ['white', 'none', ...WIDGET_COLORS].includes(bg) ||
+      /^#[0-9a-f]{6}$/i.test(bg)
+    )
+  ) {
+    throw new BadRequestException(
+      `${path}: WidgetBlock.background không hợp lệ`,
+    );
+  }
+
+  const text = (value: unknown, at: string, required = false) => {
+    if (!required && (value === undefined || value === null)) return;
+    if (typeof value !== 'string' || (required && value.trim() === '')) {
+      throw new BadRequestException(`${at} không được để trống`);
+    }
+    assertSafeText(value, at);
+  };
+  const url = (value: unknown, at: string, required: boolean) => {
+    text(value, at, required);
+    if (value && !WIDGET_URL.test(value as string)) {
+      throw new BadRequestException(
+        `${at} phải bắt đầu bằng "/", "http(s)://", "mailto:" hoặc "tel:"`,
+      );
+    }
+  };
+
+  text(b.kicker, `${path}.kicker`);
+  text(b.title, `${path}.title`);
+
+  if (!Array.isArray(b.items) || b.items.length === 0 || b.items.length > 20) {
+    throw new BadRequestException(
+      `${path}: WidgetBlock.items phải có 1-20 mục`,
+    );
+  }
+  b.items.forEach((raw, i) => {
+    const at = `${path}.items[${i}]`;
+    if (!raw || typeof raw !== 'object') {
+      throw new BadRequestException(`${at}: Mục phải là object`);
+    }
+    const item = raw as Record<string, unknown>;
+    text(item.id, `${at}.id`, true);
+    if (seenIds.has(item.id as string)) {
+      throw new BadRequestException(`${at}: id bị trùng lặp`);
+    }
+    seenIds.add(item.id as string);
+    text(item.title, `${at}.title`, true);
+    text(item.description, `${at}.description`);
+    url(item.url, `${at}.url`, true);
+    url(item.imageUrl, `${at}.imageUrl`, false);
+  });
 }
 
 // ── Extract All Image File IDs ───────────────────────────────────
