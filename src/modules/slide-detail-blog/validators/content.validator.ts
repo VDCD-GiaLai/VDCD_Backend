@@ -17,7 +17,6 @@ export function validateBlogContent(
   content: unknown,
   options?: DocumentValidationOptions,
 ): DocumentContent {
-  return validateDocumentContent(content, {
-    allowedHeadingLevels: options?.allowedHeadingLevels ?? [2, 3],
-  });
+  // Cùng trình soạn với các loại khác nên nhận đủ H1-H6.
+  return validateDocumentContent(content, options);
 }

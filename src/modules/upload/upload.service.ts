@@ -14,6 +14,7 @@ import ImageKit from 'imagekit';
 import slugify from 'slugify';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import { createReadStream, ReadStream } from 'fs';
 import { UploadTemp } from './entities/upload-temp.entity';
 
 export interface UploadResult {
@@ -347,6 +348,21 @@ export class UploadService {
     );
     this.validateSize(file, this.FILE_MAX_SIZE, '10MB');
     return this.doUpload(file, 'attachments', uploadedBy);
+  }
+
+  // ── Upload video (đã nén, nằm trên đĩa) ────────────────
+  async uploadVideoFile(
+    path: string,
+    ext: string,
+    folder: string,
+    uploadedBy?: string,
+  ): Promise<UploadResult> {
+    return this.saveToImageKit(
+      createReadStream(path),
+      this.buildFileName(ext),
+      folder,
+      uploadedBy,
+    );
   }
 
   // ── Confirm: mark file as saved to DB successfully ────────
@@ -728,11 +744,23 @@ export class UploadService {
     folder: string,
     uploadedBy?: string,
   ): Promise<UploadResult> {
-    const fileName = this.buildFileName(file);
+    return this.saveToImageKit(
+      file.buffer,
+      this.buildFileName(extname(file.originalname).toLowerCase()),
+      folder,
+      uploadedBy,
+    );
+  }
 
+  private async saveToImageKit(
+    content: Buffer | ReadStream,
+    fileName: string,
+    folder: string,
+    uploadedBy?: string,
+  ): Promise<UploadResult> {
     try {
       const response = await this.imagekit.upload({
-        file: file.buffer,
+        file: content,
         fileName,
         folder: `/vdcd/${folder}`,
         useUniqueFileName: false,
@@ -796,8 +824,7 @@ export class UploadService {
     }
   }
 
-  private buildFileName(file: Express.Multer.File): string {
-    const ext = extname(file.originalname).toLowerCase();
+  private buildFileName(ext: string): string {
     const uuid = randomUUID().replace(/-/g, '').slice(0, 12);
     return `${Date.now()}-${uuid}${ext}`;
   }

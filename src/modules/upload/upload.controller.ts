@@ -15,7 +15,11 @@ import {
   Request,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
+import { diskStorage, memoryStorage } from 'multer';
+import { tmpdir } from 'os';
+import { randomUUID } from 'crypto';
+import { SkipThrottle } from '@nestjs/throttler';
+import { VideoService, VIDEO_MAX_SIZE } from './video.service';
 import {
   ApiTags,
   ApiOperation,
@@ -55,11 +59,53 @@ const memoryUpload = () =>
     limits: { fileSize: 10 * 1024 * 1024 },
   });
 
+// Clip lớn nên ghi ra đĩa tạm, ffmpeg đọc trực tiếp từ đó
+const videoUpload = () =>
+  FileInterceptor('file', {
+    storage: diskStorage({
+      destination: tmpdir(),
+      filename: (_req, _file, cb) => cb(null, `vdcd-video-${randomUUID()}`),
+    }),
+    limits: { fileSize: VIDEO_MAX_SIZE, files: 1 },
+  });
+
 @ApiTags('Upload')
 @Controller('upload')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UploadController {
-  constructor(private readonly service: UploadService) {}
+  constructor(
+    private readonly service: UploadService,
+    private readonly videos: VideoService,
+  ) {}
+
+  // ── Video: nhận clip, nén WebM ở chế độ nền ─────────────────────────
+  @Post('video')
+  @Roles('superadmin', 'editor')
+  @ApiBearerAuth()
+  @UseInterceptors(videoUpload())
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Upload video, convert to WebM in background' })
+  @ApiConsumes('multipart/form-data')
+  uploadVideo(
+    @UploadedFile() file: Express.Multer.File,
+    @Request() req,
+    @Query('folder') folder?: string,
+  ) {
+    return this.videos.createJob(
+      file,
+      folder,
+      req.user?.id as string | undefined,
+    );
+  }
+
+  @Get('video/jobs/:id')
+  @Roles('superadmin', 'editor')
+  @ApiBearerAuth()
+  @SkipThrottle()
+  @ApiOperation({ summary: 'Get video conversion status' })
+  getVideoJob(@Param('id') id: string) {
+    return this.videos.getJob(id);
+  }
 
   // ── General image ───────────────────────────────────────────────────
   @Post('image')
