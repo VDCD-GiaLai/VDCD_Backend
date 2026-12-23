@@ -1,0 +1,46 @@
+name: Import SEO articles to VPS
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: import-seo-vps
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Backup and import
+        env:
+          SSH_HOST: ${{ secrets.VPS_HOST }}
+          SSH_USER: ${{ secrets.VPS_USER }}
+          SSH_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=20"
+          ssh -p "$SSH_PORT" $SSH_OPTS "$SSH_USER@$SSH_HOST" "mkdir -p /opt/vdcd/tmp /opt/vdcd/backups"
+          scp -P "$SSH_PORT" $SSH_OPTS docs/seo-articles.sql.gz "$SSH_USER@$SSH_HOST:/opt/vdcd/tmp/"
+          ssh -p "$SSH_PORT" $SSH_OPTS "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /opt/vdcd
+          DB_NAME=$(grep -E '^DB_NAME=' .env | cut -d= -f2- | tr -d '\r"')
+          DB_USER=$(grep -E '^DB_USER=' .env | cut -d= -f2- | tr -d '\r"')
+          # Backend cũ sẽ để lộ bài SEO ra trang Tin tức, nên bắt buộc đã deploy bản mới
+          docker exec vdcd-backend wget -qO- -T 10 http://localhost:3001/api/v1/articles/seo-links >/dev/null
+          BACKUP="backups/pre_seo_import_$(date +%Y%m%d_%H%M%S).sql.gz"
+          docker exec vdcd-postgres pg_dump -U "$DB_USER" -d "$DB_NAME" --no-owner --no-privileges | gzip > "$BACKUP"
+          test -s "$BACKUP"
+          echo "Backup: $BACKUP"
+          docker exec -i vdcd-postgres psql -q -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 --single-transaction < <(gunzip -c tmp/seo-articles.sql.gz)
+          docker exec vdcd-postgres psql -U "$DB_USER" -d "$DB_NAME" -At -c "SELECT 'SEO articles: ' || count(*) FROM article WHERE category = 'SEO'"
+          rm -f tmp/seo-articles.sql.gz
+          REMOTE

@@ -164,6 +164,9 @@ function validateBlock(
     case 'widget':
       validateWidget(b, path, seenIds);
       break;
+    case 'table':
+      validateTable(b, path);
+      break;
   }
 }
 
@@ -516,6 +519,30 @@ function validateWidget(
     text(item.description, `${at}.description`);
     url(item.url, `${at}.url`, true);
     url(item.imageUrl, `${at}.imageUrl`, false);
+  });
+}
+
+// ── 8c. Table Validation ─────────────────────────────────────────
+function validateTable(b: Record<string, unknown>, path: string): void {
+  if (!Array.isArray(b.rows) || b.rows.length === 0 || b.rows.length > 100) {
+    throw new BadRequestException(
+      `${path}: TableBlock.rows phải có 1-100 dòng`,
+    );
+  }
+  b.rows.forEach((row, i) => {
+    if (!Array.isArray(row) || row.length === 0 || row.length > 10) {
+      throw new BadRequestException(
+        `${path}.rows[${i}]: Mỗi dòng phải có 1-10 ô`,
+      );
+    }
+    row.forEach((cell, j) => {
+      const at = `${path}.rows[${i}][${j}]`;
+      const c = cell as { text?: unknown } | null;
+      if (!c || typeof c.text !== 'string') {
+        throw new BadRequestException(`${at}.text phải là string`);
+      }
+      assertSafeText(c.text, `${at}.text`);
+    });
   });
 }
 

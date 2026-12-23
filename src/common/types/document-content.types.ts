@@ -167,6 +167,20 @@ export interface WidgetBlock {
   spacing?: BlockSpacing;
 }
 
+// ── 10. Table Block ──────────────────────────────────────────────
+export interface TableCell {
+  /** Inline HTML: strong, a, br */
+  text: string;
+  header?: boolean;
+}
+
+export interface TableBlock {
+  id: string;
+  type: 'table';
+  rows: TableCell[][];
+  spacing?: BlockSpacing;
+}
+
 // ── Union of all Blocks ──────────────────────────────────────────
 export type ContentBlock =
   | HeadingBlock
@@ -178,7 +192,8 @@ export type ContentBlock =
   | HighlightBlock
   | SectionBlock
   | CtaBlock
-  | WidgetBlock;
+  | WidgetBlock
+  | TableBlock;
 
 /** Generic unified alias for ContentBlock */
 export type Block = ContentBlock;
@@ -219,6 +234,7 @@ export const BLOCK_TYPES = [
   'section',
   'cta',
   'widget',
+  'table',
 ] as const;
 
 export type BlockType = (typeof BLOCK_TYPES)[number];
