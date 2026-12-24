@@ -5,6 +5,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  MinLength,
 } from 'class-validator';
 
 export class UpdateAdminUserDto {
@@ -33,6 +34,7 @@ export class UpdateAdminUserDto {
   @ApiPropertyOptional({ example: 'password123', description: 'Password' })
   @IsOptional()
   @IsString()
+  @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự' })
   password?: string;
 
   @ApiPropertyOptional({

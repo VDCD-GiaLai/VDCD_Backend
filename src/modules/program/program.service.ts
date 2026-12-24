@@ -20,7 +20,9 @@ import {
 } from '../../common/validators/document-content.validator';
 import { DocumentContent } from '../../common/types/document-content.types';
 
-function extractSidebarConfig(content: any): Record<string, unknown> | undefined {
+function extractSidebarConfig(
+  content: any,
+): Record<string, unknown> | undefined {
   if (!content) return undefined;
   if (typeof content === 'string') {
     try {
@@ -503,19 +505,7 @@ export class ProgramService {
     const program = await this.repo.findOne({ where: { id } });
     if (!program) throw new NotFoundException();
 
-    const filesToDelete: string[] = [];
-    if (program.thumbnailFileId) {
-      filesToDelete.push(program.thumbnailFileId);
-    }
-    const contentImageIds = extractImageFileIds(
-      program.content as DocumentContent,
-    );
-    filesToDelete.push(...contentImageIds);
-
-    if (filesToDelete.length > 0) {
-      this.cleanupImages(filesToDelete);
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(program);
     return { message: 'Deleted successfully' };
   }

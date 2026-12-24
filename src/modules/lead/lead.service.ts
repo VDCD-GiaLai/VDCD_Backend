@@ -122,11 +122,11 @@ export class LeadService {
     return { data, total, unread, page, limit };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, autoRead = true) {
     const lead = await this.repo.findOne({ where: { id } });
     if (!lead) throw new NotFoundException();
     // Tự động đánh dấu đã đọc
-    if (!lead.isRead) await this.repo.update(id, { isRead: true });
+    if (autoRead && !lead.isRead) await this.repo.update(id, { isRead: true });
     return lead;
   }
 

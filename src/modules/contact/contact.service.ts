@@ -114,11 +114,12 @@ export class ContactService {
     return { data, total, unread, page, limit };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, autoRead = true) {
     const contact = await this.repo.findOne({ where: { id } });
     if (!contact) throw new NotFoundException();
     // Tự động đánh dấu đã đọc
-    if (!contact.isRead) await this.repo.update(id, { isRead: true });
+    if (autoRead && !contact.isRead)
+      await this.repo.update(id, { isRead: true });
     return contact;
   }
 

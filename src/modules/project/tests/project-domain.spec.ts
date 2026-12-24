@@ -384,7 +384,7 @@ describe('Project Domain & Document Model Refactor Tests (Phase 05)', () => {
       );
     });
 
-    it('should remove project and clean up all media from ImageKit', async () => {
+    it('keeps ImageKit files after delete so it can be restored (project-domain)', async () => {
       const projToDelete = {
         id: 'proj-del-1',
         thumbnailFileId: 'thumb-del-fid',
@@ -404,18 +404,12 @@ describe('Project Domain & Document Model Refactor Tests (Phase 05)', () => {
 
       mockProjectRepo.findById?.mockResolvedValue(projToDelete);
 
+      mockUploadService.deleteFile.mockClear();
       const result = await service.remove('proj-del-1');
       expect(result).toEqual({ message: 'Deleted successfully' });
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'thumb-del-fid',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'gallery-del-fid-1',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'content-del-fid-2',
-      );
       expect(mockProjectRepo.remove).toHaveBeenCalledWith(projToDelete);
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
   });
 

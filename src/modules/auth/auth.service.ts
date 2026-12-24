@@ -103,7 +103,7 @@ export class AuthService {
       });
 
       const user = await this.userRepo.findOne({ where: { id: payload.sub } });
-      if (!user) throw new UnauthorizedException();
+      if (!user || !user.isActive) throw new UnauthorizedException();
 
       const storedHash = await this.redisService.get(
         `refresh_token:${user.id}`,

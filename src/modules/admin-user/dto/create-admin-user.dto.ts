@@ -1,5 +1,13 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsNotEmpty, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 
 export class CreateAdminUserDto {
   @ApiProperty({ example: 'admin_user', description: 'Username' })
@@ -13,7 +21,7 @@ export class CreateAdminUserDto {
 
   @ApiProperty({ example: 'password123', description: 'Password' })
   @IsString()
-  @IsNotEmpty()
+  @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự' })
   password: string;
 
   @ApiProperty({
@@ -23,4 +31,9 @@ export class CreateAdminUserDto {
   })
   @IsIn(['superadmin', 'editor', 'viewer'])
   role: string;
+
+  @ApiPropertyOptional({ example: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

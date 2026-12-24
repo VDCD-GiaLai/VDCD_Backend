@@ -248,7 +248,7 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
       expect(unpublished.publishedAt).toBeNull();
     });
 
-    it('deletes a solution and cleans up all thumbnail and content media from ImageKit', async () => {
+    it('keeps ImageKit files after delete so it can be restored (solution-final-qa)', async () => {
       const solWithMedia = {
         id: 'sol-del-1',
         thumbnailFileId: 'thumb-fid-del',
@@ -266,15 +266,12 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
       };
       mockRepo.findOne.mockResolvedValue(solWithMedia);
 
+      mockUploadService.deleteFile.mockClear();
       await service.remove('sol-del-1');
 
       expect(mockRepo.remove).toHaveBeenCalledWith(solWithMedia);
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'thumb-fid-del',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'content-fid-del',
-      );
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
   });
 

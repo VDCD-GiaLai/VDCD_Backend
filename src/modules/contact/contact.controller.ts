@@ -9,6 +9,7 @@ import {
   Body,
   UseGuards,
   Res,
+  Req,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -126,11 +127,12 @@ export class ContactController {
     description: 'Contact details retrieved successfully.',
   })
   @ApiResponse({ status: 404, description: 'Contact not found.' })
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id') id: string, @Req() req: { user: { role: string } }) {
+    return this.service.findOne(id, req.user.role !== 'viewer');
   }
 
   @Patch(':id/read')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Update contact read status',

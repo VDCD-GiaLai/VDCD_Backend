@@ -770,21 +770,8 @@ export class ArticleService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy bài viết ID '${id}'`);
     }
 
-    const fileIdsToDelete: string[] = [];
-    if (article.thumbnailFileId) {
-      fileIdsToDelete.push(article.thumbnailFileId);
-    }
-
-    const contentImages = extractImageFileIds(
-      article.content as DocumentContent,
-    );
-    fileIdsToDelete.push(...contentImages);
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(article);
-
-    if (fileIdsToDelete.length > 0) {
-      this.cleanupImages(fileIdsToDelete);
-    }
 
     return { message: 'Deleted successfully' };
   }

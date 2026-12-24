@@ -9,6 +9,7 @@ import {
   Query,
   Body,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -89,8 +90,12 @@ export class AdminUserController {
   })
   @ApiResponse({ status: 404, description: 'Admin user not found.' })
   @ApiResponse({ status: 409, description: 'Email already exists.' })
-  update(@Param('id') id: string, @Body() dto: UpdateAdminUserDto) {
-    return this.service.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminUserDto,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.service.update(id, dto, req.user.id);
   }
 
   @Delete(':id')
@@ -105,7 +110,7 @@ export class AdminUserController {
     type: AdminUserDeleteResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Admin user not found.' })
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  remove(@Param('id') id: string, @Req() req: { user: { id: string } }) {
+    return this.service.remove(id, req.user.id);
   }
 }
