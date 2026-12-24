@@ -10,6 +10,7 @@ import { Repository, DataSource } from 'typeorm';
 import slugify from 'slugify';
 import { Solution } from './entities/solution.entity';
 import { Article } from '../article/entities/article.entity';
+import { MegaMenu } from '../mega-menu/entities/mega-menu.entity';
 import { CreateSolutionDto } from './dto/create-solution.dto';
 import { UpdateSolutionDto } from './dto/update-solution.dto';
 import { SolutionFilterDto } from './dto/solution-filter.dto';
@@ -468,6 +469,19 @@ export class SolutionService {
       }
 
       const saved = await manager.save(solution);
+
+      // Mega menu lưu cứng href theo slug nên phải đổi theo khi slug đổi
+      if (dto.slug && dto.slug !== oldSlug) {
+        const menu = await manager.findOne(MegaMenu, { where: {} });
+        if (menu) {
+          menu.solutions = JSON.parse(
+            JSON.stringify(menu.solutions)
+              .split(`"/solution/${oldSlug}"`)
+              .join(`"/solution/${dto.slug}"`),
+          ) as MegaMenu['solutions'];
+          await manager.save(menu);
+        }
+      }
 
       // Confirm newly uploaded thumbnail
       if (dto.thumbnailFileId && dto.thumbnailFileId !== oldThumbnailFileId) {
