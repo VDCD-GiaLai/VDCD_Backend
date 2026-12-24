@@ -21,7 +21,9 @@ import {
 } from '../../common/validators/document-content.validator';
 import { DocumentContent } from '../../common/types/document-content.types';
 
-function extractSidebarConfig(content: any): Record<string, unknown> | undefined {
+function extractSidebarConfig(
+  content: any,
+): Record<string, unknown> | undefined {
   if (!content) return undefined;
   if (typeof content === 'string') {
     try {
@@ -581,22 +583,7 @@ export class SolutionService {
     const solution = await this.repo.findOne({ where: { id } });
     if (!solution) throw new NotFoundException();
 
-    const filesToDelete: string[] = [];
-    if (solution.thumbnailFileId) {
-      filesToDelete.push(solution.thumbnailFileId);
-    }
-
-    if (solution.content) {
-      const contentImages = extractImageFileIds(
-        solution.content as DocumentContent,
-      );
-      filesToDelete.push(...contentImages);
-    }
-
-    if (filesToDelete.length > 0) {
-      await this.cleanupImages(filesToDelete, solution.id);
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(solution);
     return { message: 'Deleted successfully' };
   }

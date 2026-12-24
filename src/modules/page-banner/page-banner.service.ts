@@ -120,14 +120,7 @@ export class PageBannerService {
     const banner = await this.repo.findOne({ where: { id } });
     if (!banner) throw new NotFoundException();
 
-    if (banner.imageFileId) {
-      this.uploadService
-        .deleteFile(banner.imageFileId)
-        .catch((err) =>
-          this.logger.warn(`Failed to delete banner image from ImageKit`, err),
-        );
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(banner);
     return { message: 'Page banner deleted successfully' };
   }

@@ -442,7 +442,7 @@ describe('Solution Content & Document Architecture Tests', () => {
       );
     });
 
-    it('should remove solution and delete both thumbnail and inline content images from ImageKit', async () => {
+    it('keeps ImageKit files after delete so it can be restored (solution-content)', async () => {
       const solutionToDelete = {
         id: 'sol-123',
         thumbnailFileId: 'thumb-to-del',
@@ -467,16 +467,12 @@ describe('Solution Content & Document Architecture Tests', () => {
 
       mockSolutionRepo.findOne.mockResolvedValue(solutionToDelete);
 
+      mockUploadService.deleteFile.mockClear();
       await service.remove('sol-123');
 
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith('thumb-to-del');
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'content-img-1',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'content-img-2',
-      );
       expect(mockSolutionRepo.remove).toHaveBeenCalledWith(solutionToDelete);
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
     it('should preserve shared media when fileId is used by another entity (Case 5)', async () => {
       const solutionToDelete = {
@@ -518,7 +514,9 @@ describe('Solution Content & Document Architecture Tests', () => {
         content: { version: 1, blocks: [] },
       };
       mockEntityManager.findOne.mockResolvedValue(existing);
-      mockEntityManager.save.mockImplementation(async (_, entity) => entity || _);
+      mockEntityManager.save.mockImplementation(
+        async (_, entity) => entity || _,
+      );
 
       const customSidebar = {
         mode: 'custom',

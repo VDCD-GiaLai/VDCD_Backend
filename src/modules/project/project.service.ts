@@ -23,7 +23,9 @@ import {
 import { convertProjectToBlocks } from './utils/project-to-blocks.util';
 import { DocumentContent } from '../../common/types/document-content.types';
 
-function extractSidebarConfig(content: any): Record<string, unknown> | undefined {
+function extractSidebarConfig(
+  content: any,
+): Record<string, unknown> | undefined {
   if (!content) return undefined;
   if (typeof content === 'string') {
     try {
@@ -614,20 +616,7 @@ export class ProjectService {
     const project = await this.projectRepo.findById(id);
     if (!project) throw new NotFoundException();
 
-    // Collect all associated file IDs to clean up
-    const fileIds = [
-      project.thumbnailFileId,
-      project.challengeImageFileId,
-      project.transformationBeforeFileId,
-      project.transformationAfterFileId,
-      ...(project.images?.map((img) => img.fileId) ?? []),
-      ...extractImageFileIds(project.content as DocumentContent),
-    ].filter(Boolean);
-
-    if (fileIds.length) {
-      await this.cleanupImages(fileIds, id);
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.projectRepo.remove(project);
     return { message: 'Deleted successfully' };
   }
@@ -719,10 +708,7 @@ export class ProjectService {
     const img = await this.imageRepo.findOne({ where: { id: imageId } });
     if (!img) throw new NotFoundException();
 
-    if (img.fileId) {
-      await this.cleanupImages([img.fileId]);
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.imageRepo.remove(img);
     return { message: 'Deleted successfully' };
   }

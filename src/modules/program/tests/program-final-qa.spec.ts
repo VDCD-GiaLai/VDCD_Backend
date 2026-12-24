@@ -227,7 +227,7 @@ describe('PHASE 10: Program Backend QA & Regression Test Suite', () => {
       expect(unpublished.publishedAt).toBeNull();
     });
 
-    it('deletes a program and cleans up all associated media files', async () => {
+    it('keeps ImageKit files after delete so it can be restored (program-final-qa)', async () => {
       const programWithMedia = {
         id: 'prg-del',
         thumbnailFileId: 'thumb-fid-del',
@@ -245,15 +245,12 @@ describe('PHASE 10: Program Backend QA & Regression Test Suite', () => {
       };
       mockRepo.findOne.mockResolvedValue(programWithMedia);
 
+      mockUploadService.deleteFile.mockClear();
       await service.remove('prg-del');
 
       expect(mockRepo.remove).toHaveBeenCalledWith(programWithMedia);
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'thumb-fid-del',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'content-fid-del',
-      );
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
   });
 

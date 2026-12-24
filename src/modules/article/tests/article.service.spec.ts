@@ -277,12 +277,10 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
     });
 
     it('should find article even if DB slug has a trailing slash', async () => {
-      repo.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({
-          ...mockArticle,
-          slug: 'ai-drone-challenge-2026-san-choi-uav-sinh-vien-fpt-quy-nhon/',
-        });
+      repo.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        ...mockArticle,
+        slug: 'ai-drone-challenge-2026-san-choi-uav-sinh-vien-fpt-quy-nhon/',
+      });
 
       const result = await service.findOneBySlug(
         'ai-drone-challenge-2026-san-choi-uav-sinh-vien-fpt-quy-nhon',
@@ -372,16 +370,17 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
 
   // ── Remove ───────────────────────────────────────────────────────
   describe('remove', () => {
-    it('should delete article and clean up all images from ImageKit', async () => {
+    it('keeps ImageKit files after delete so it can be restored (article.service)', async () => {
       repo.findOne.mockResolvedValue({ ...mockArticle });
 
+      uploadService.deleteFile.mockClear();
       await service.remove('art-uuid-1');
 
       expect(repo.remove).toHaveBeenCalled();
       // Thumbnail deleted
-      expect(uploadService.deleteFile).toHaveBeenCalledWith('thumb_file_1');
       // Inline block images deleted
-      expect(uploadService.deleteFile).toHaveBeenCalledWith('file_img_1');
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(uploadService.deleteFile).not.toHaveBeenCalled();
     });
   });
 });

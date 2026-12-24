@@ -165,8 +165,10 @@ describe('Admin Article Lifecycle Integration (Phase 05 & 06)', () => {
     ).rejects.toThrow('Không tìm thấy bài viết');
 
     // 8. Delete article and clean up media
+    uploadService.deleteFile.mockClear();
     const deleteRes = await service.remove('article-lifecycle-uuid');
     expect(deleteRes.message).toBe('Deleted successfully');
-    expect(uploadService.deleteFile).toHaveBeenCalledWith('thumb_file_1');
+    // Giữ ảnh để còn khôi phục được từ lịch sử
+    expect(uploadService.deleteFile).not.toHaveBeenCalled();
   });
 });

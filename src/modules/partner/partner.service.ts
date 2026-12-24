@@ -84,14 +84,7 @@ export class PartnerService {
     const partner = await this.repo.findOne({ where: { id } });
     if (!partner) throw new NotFoundException();
 
-    if (partner.logoFileId) {
-      this.uploadService
-        .deleteFile(partner.logoFileId)
-        .catch((err) =>
-          this.logger.warn('Failed to delete logo from ImageKit', err),
-        );
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(partner);
     return { message: 'Deleted successfully' };
   }

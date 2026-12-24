@@ -210,7 +210,7 @@ describe('PHASE 09: Solution ImageKit Folder & Lifecycle Validation (Backend)', 
   // CASE 5: Delete Solution & Orphan policy / Shared media preservation
   // ========================================================================
   describe('Case 5: Orphan Policy & Shared Media Protection', () => {
-    it('should delete unique media but preserve shared media when deleting solution', async () => {
+    it('keeps ImageKit files after delete so it can be restored (solution-image-lifecycle)', async () => {
       const solution = {
         id: 'sol-5',
         thumbnailFileId: 'unique-thumb-fid',
@@ -240,19 +240,13 @@ describe('PHASE 09: Solution ImageKit Folder & Lifecycle Validation (Backend)', 
           return fileId === 'shared-block-fid';
         });
 
+      mockUploadService.deleteFile.mockClear();
       await solutionService.remove('sol-5');
 
       // Unique images are deleted
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'unique-thumb-fid',
-      );
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'unique-block-fid',
-      );
       // Shared image is NOT deleted!
-      expect(mockUploadService.deleteFile).not.toHaveBeenCalledWith(
-        'shared-block-fid',
-      );
+      // Giữ ảnh để còn khôi phục được từ lịch sử
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
   });
 

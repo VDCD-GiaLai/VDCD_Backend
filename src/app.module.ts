@@ -38,6 +38,7 @@ import { SearchModule } from './modules/search/search.module';
 import { PageBannerModule } from './modules/page-banner/page-banner.module';
 import { SlideDetailBlogModule } from './modules/slide-detail-blog/slide-detail-blog.module';
 import { MegaMenuModule } from './modules/mega-menu/mega-menu.module';
+import { AuditLogModule } from './modules/audit-log/audit-log.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -81,6 +82,7 @@ import { MegaMenuModule } from './modules/mega-menu/mega-menu.module';
     CronjobModule,
     DashboardModule,
     SearchModule,
+    AuditLogModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

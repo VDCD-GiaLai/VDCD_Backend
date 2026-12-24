@@ -15,10 +15,12 @@ import { UploadService } from '../upload/upload.service';
 
 function normalizeCustomCtaUrl(raw: string): string {
   const trimmed = raw.trim();
-  return trimmed.replace(
-    /^https?:\/\/(www\.)?doimoisangtaogialai\.vn(?=\/|$)/i,
-    '',
-  ) || '/';
+  return (
+    trimmed.replace(
+      /^https?:\/\/(www\.)?doimoisangtaogialai\.vn(?=\/|$)/i,
+      '',
+    ) || '/'
+  );
 }
 
 function isBlogCtaMarker(ctaUrl?: string | null): boolean {
@@ -227,14 +229,7 @@ export class SlideService implements OnModuleInit {
     const slide = await this.repo.findOne({ where: { id } });
     if (!slide) throw new NotFoundException();
 
-    if (slide.imageFileId) {
-      this.uploadService
-        .deleteFile(slide.imageFileId)
-        .catch((err) =>
-          this.logger.warn(`Failed to delete slide image from ImageKit`, err),
-        );
-    }
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     await this.repo.remove(slide);
     return { message: 'Deleted successfully' };
   }
