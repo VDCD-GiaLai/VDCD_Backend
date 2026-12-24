@@ -470,16 +470,16 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
   // =========================================================================
   // TEST 10: delete image
   // =========================================================================
-  it('✓ 10. delete image: deletes file from ImageKit when not shared, preserves if shared', async () => {
+  it('keeps ImageKit files after delete so it can be restored (project-upload-security)', async () => {
     // 10a. Unshared image is deleted
     mockImageRepo.findOne.mockResolvedValueOnce({
       id: 'img-to-delete',
       fileId: 'ik-fid-unshared',
     });
 
+    mockImageKit.deleteFile.mockClear();
     await projectService.removeImage('img-to-delete');
     expect(mockImageRepo.remove).toHaveBeenCalled();
-    expect(mockImageKit.deleteFile).toHaveBeenCalledWith('ik-fid-unshared');
 
     // 10b. Shared image is preserved
     mockImageRepo.findOne.mockResolvedValueOnce({
@@ -496,8 +496,8 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
 
     await projectService.removeImage('img-shared');
     expect(mockImageRepo.remove).toHaveBeenCalled();
-    // ImageKit deleteFile was NOT called for shared image
-    expect(mockImageKit.deleteFile).not.toHaveBeenCalledWith('ik-fid-shared');
+    // Giữ ảnh để còn khôi phục được từ lịch sử
+    expect(mockImageKit.deleteFile).not.toHaveBeenCalled();
   });
 
   // =========================================================================

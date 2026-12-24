@@ -598,23 +598,9 @@ export class SlideDetailBlogService {
       throw new NotFoundException('Không tìm thấy bài viết');
     }
 
-    // Cleanup hero image
-    const fileIdsToDelete: string[] = [];
-    if (blog.heroImageFileId) {
-      fileIdsToDelete.push(blog.heroImageFileId);
-    }
-
-    // Cleanup content images
-    const contentImages = extractImageFileIds(blog.content as BlogContent);
-    fileIdsToDelete.push(...contentImages);
-
+    // Giữ file ảnh trên ImageKit để superadmin còn khôi phục được từ lịch sử
     // Hard delete
     await this.repo.remove(blog);
-
-    // Fire-and-forget image cleanup
-    if (fileIdsToDelete.length > 0) {
-      this.cleanupImages(fileIdsToDelete);
-    }
 
     return { message: 'Deleted successfully' };
   }
