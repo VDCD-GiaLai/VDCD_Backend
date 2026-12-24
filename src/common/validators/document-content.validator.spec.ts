@@ -573,6 +573,13 @@ describe('validateDocumentContent: widget block', () => {
     ],
   });
 
+  it('accepts center alignment and rejects unknown values', () => {
+    expect(() =>
+      validateDocumentContent(widget({ align: 'center' })),
+    ).not.toThrow();
+    expect(() => validateDocumentContent(widget({ align: 'right' }))).toThrow();
+  });
+
   it('accepts a valid widget, including a custom hex background', () => {
     expect(() => validateDocumentContent(widget())).not.toThrow();
     expect(() =>
