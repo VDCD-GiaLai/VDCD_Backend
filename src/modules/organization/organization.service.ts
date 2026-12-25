@@ -496,6 +496,12 @@ export class OrganizationService implements OnModuleInit {
         await this.uploadService.confirmUpload(dto.announcement.imageFileId);
       }
 
+      if (dto.ecosystemMembers?.length) {
+        await this.uploadService.confirmByUrls(
+          dto.ecosystemMembers.map((m) => m.imageUrl),
+        );
+      }
+
       if (dto.leader?.avatarFileId) {
         await this.uploadService.confirmUpload(dto.leader.avatarFileId);
       }

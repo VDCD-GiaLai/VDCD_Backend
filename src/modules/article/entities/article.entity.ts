@@ -40,6 +40,15 @@ export class Article {
   @Index('IDX_article_category')
   category: string | null;
 
+  /** Có giá trị nghĩa là bản nháp bị từ chối */
+  @Column({
+    type: 'varchar',
+    name: 'rejected_reason',
+    length: 500,
+    nullable: true,
+  })
+  rejectedReason: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   tags: string | null;
 

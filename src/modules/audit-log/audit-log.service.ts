@@ -39,7 +39,16 @@ const TABLES: Record<
   contacts: { table: 'contact' },
 };
 
-const SKIPPED = ['auth/login', 'auth/refresh', 'auth/logout'];
+const SKIPPED = [
+  'auth/login',
+  'auth/refresh',
+  'auth/logout',
+  // Chỉ gọi AI, không đổi dữ liệu
+  'admin/ai/test',
+  'admin/ai/smart-import',
+  // Lượt đọc blog công khai
+  'blog-events',
+];
 
 interface Change {
   action_id: string;

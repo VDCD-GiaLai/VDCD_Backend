@@ -9,6 +9,7 @@ import { loggerConfig } from './config/logger.config';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { json, NextFunction, Request, Response } from 'express';
 
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
@@ -26,6 +27,14 @@ async function bootstrap() {
   // Security
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cookieParser());
+  // Nội dung dán từ Word lớn hơn giới hạn 100kb mặc định. Phải bọc hàm: nếu gắn
+  // thẳng json() thì Nest tưởng đã có jsonParser và bỏ bộ đọc JSON của mọi API khác
+  const largeJson = json({ limit: '2mb' });
+  app.use(
+    '/api/v1/admin/ai/smart-import',
+    (req: Request, res: Response, next: NextFunction) =>
+      largeJson(req, res, next),
+  );
   app.enableCors({
     origin: (origin, callback) => {
       const allowedOrigins = process.env.CORS_ORIGINS?.split(',') ?? [];

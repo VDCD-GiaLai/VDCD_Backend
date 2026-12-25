@@ -38,6 +38,8 @@ function extractSidebarConfig(
 }
 
 export { SEO_CATEGORY };
+/** Bài Blog: có trang riêng, không lẫn vào danh sách tin tức */
+export const BLOG_CATEGORY = 'Blog';
 
 @Injectable()
 export class ArticleService implements OnModuleInit {
@@ -139,6 +141,10 @@ export class ArticleService implements OnModuleInit {
         qb.andWhere('a.category ILIKE :category', {
           category: `%${category}%`,
         });
+      } else {
+        qb.andWhere('a.category IS DISTINCT FROM :blog', {
+          blog: BLOG_CATEGORY,
+        });
       }
       if (tags) {
         qb.andWhere('a.tags ILIKE :tags', { tags: `%${tags}%` });
@@ -220,6 +226,7 @@ export class ArticleService implements OnModuleInit {
       await this.ensureOrderColumn();
     }
     const { page = 1, limit = 10, category, tags, isPublished, search } = dto;
+    const { excludeCategory } = dto;
     const buildQb = (includeOrder: boolean) => {
       const selectFields = [
         'a.id',
@@ -230,6 +237,7 @@ export class ArticleService implements OnModuleInit {
         'a.thumbnail',
         'a.thumbnailFileId',
         'a.category',
+        'a.rejectedReason',
         'a.tags',
         'a.content',
         'a.metaTitle',
@@ -257,6 +265,11 @@ export class ArticleService implements OnModuleInit {
       }
       if (isPublished !== undefined) {
         qb.andWhere('a.is_published = :isPublished', { isPublished });
+      }
+      if (excludeCategory) {
+        qb.andWhere('a.category IS DISTINCT FROM :excludeCategory', {
+          excludeCategory,
+        });
       }
       if (search) {
         qb.andWhere(
@@ -406,6 +419,7 @@ export class ArticleService implements OnModuleInit {
               excerpt: true,
               thumbnail: true,
               publishedAt: true,
+              category: true,
             },
             order: { publishedAt: 'DESC' },
             take: 4,
@@ -610,6 +624,9 @@ export class ArticleService implements OnModuleInit {
         article.metaDescription = dto.metaDescription ?? null;
       if (dto.order !== undefined) article.order = dto.order;
       if (dto.isPublished !== undefined) article.isPublished = dto.isPublished;
+      if (dto.rejectedReason !== undefined)
+        article.rejectedReason = dto.rejectedReason || null;
+      if (article.isPublished) article.rejectedReason = null;
       if (dto.publishedAt !== undefined) {
         const parsedPublishedAt =
           dto.publishedAt instanceof Date &&
@@ -682,7 +699,11 @@ export class ArticleService implements OnModuleInit {
     }
 
     const publishedAt = article.publishedAt ?? new Date();
-    await this.repo.update(id, { isPublished: true, publishedAt });
+    await this.repo.update(id, {
+      isPublished: true,
+      publishedAt,
+      rejectedReason: null,
+    });
     return { id, isPublished: true, publishedAt };
   }
 

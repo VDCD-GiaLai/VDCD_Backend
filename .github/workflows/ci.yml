@@ -46,6 +46,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+        env:
+          # ESLint có kiểm tra kiểu cần hơn 2 GB mặc định
+          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Test
         run: pnpm test -- --passWithNoTests --forceExit
