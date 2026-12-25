@@ -22,6 +22,14 @@ export class ArticleFilterDto extends PaginationDto {
   category?: string;
 
   @ApiPropertyOptional({
+    example: 'Blog',
+    description: 'Admin list only: hide articles of this category',
+  })
+  @IsOptional()
+  @IsString()
+  excludeCategory?: string;
+
+  @ApiPropertyOptional({
     example: 'vdcd',
     description: 'Filter articles by tag (case-insensitive substring match)',
   })

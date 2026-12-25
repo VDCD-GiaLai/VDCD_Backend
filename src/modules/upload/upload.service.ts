@@ -8,7 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, LessThan } from 'typeorm';
+import { Repository, DataSource, LessThan, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import ImageKit from 'imagekit';
 import slugify from 'slugify';
@@ -369,6 +369,12 @@ export class UploadService {
   async confirmUpload(fileId: string): Promise<void> {
     await this.uploadTempRepo.update({ fileId }, { confirmed: true });
     await this.uploadTempRepo.delete({ fileId });
+  }
+
+  /** Dành cho nơi chỉ lưu URL (không lưu fileId), tránh bị dọn như file mồ côi */
+  async confirmByUrls(urls: (string | null | undefined)[]): Promise<void> {
+    const clean = urls.flatMap((u) => (u ? [u.split('?')[0]] : []));
+    if (clean.length) await this.uploadTempRepo.delete({ url: In(clean) });
   }
 
   // ── Delete file from ImageKit ──────────────────────────────────────

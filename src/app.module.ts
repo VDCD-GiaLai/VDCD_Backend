@@ -39,6 +39,8 @@ import { PageBannerModule } from './modules/page-banner/page-banner.module';
 import { SlideDetailBlogModule } from './modules/slide-detail-blog/slide-detail-blog.module';
 import { MegaMenuModule } from './modules/mega-menu/mega-menu.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
+import { AiSettingsModule } from './modules/ai-settings/ai-settings.module';
+import { AutoBlogModule } from './modules/auto-blog/auto-blog.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -83,6 +85,8 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module';
     DashboardModule,
     SearchModule,
     AuditLogModule,
+    AutoBlogModule,
+    AiSettingsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
