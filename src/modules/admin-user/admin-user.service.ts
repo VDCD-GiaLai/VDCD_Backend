@@ -1,3 +1,4 @@
+import { sameEmail } from '../../common/utils/same-email';
 import {
   Injectable,
   NotFoundException,
@@ -94,7 +95,9 @@ export class AdminUserService {
     selfId?: string,
   ) {
     if (email) {
-      const found = await this.repo.findOne({ where: { email } });
+      const found = await this.repo.findOne({
+        where: { email: sameEmail(email) },
+      });
       if (found && found.id !== selfId) {
         throw new ConflictException('Email đã tồn tại');
       }

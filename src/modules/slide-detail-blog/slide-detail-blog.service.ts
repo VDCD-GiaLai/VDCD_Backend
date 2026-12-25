@@ -59,19 +59,6 @@ export class SlideDetailBlogService {
     return slug;
   }
 
-  /**
-   * Delete a list of image fileIds from ImageKit (fire-and-forget).
-   */
-  private cleanupImages(fileIds: string[]): void {
-    for (const fileId of fileIds) {
-      this.uploadService
-        .deleteFile(fileId)
-        .catch((err) =>
-          this.logger.warn(`Failed to delete image: ${fileId}`, err),
-        );
-    }
-  }
-
   /** Fields exposed in public API responses */
   private static readonly PUBLIC_SELECT = {
     id: true,
@@ -455,22 +442,9 @@ export class SlideDetailBlogService {
         throw new ConflictException('Slug đã tồn tại');
       }
     }
-    // Hero image cleanup is now managed by the frontend (soft-delete pattern).
-    // The admin UI tracks discarded file IDs and calls DELETE /upload/:fileId
-    // in the onSuccess callback after PATCH succeeds, giving the user a chance
-    // to undo before the ImageKit file is actually removed.
-    //     // Content change – validate + cleanup orphan images
+    //     // Content change: validate
     if (dto.content) {
       const newContent = validateBlogContent(dto.content);
-      const oldContent = blog.content as BlogContent;
-
-      // Diff image fileIds to clean up orphans
-      const oldImageIds = extractImageFileIds(oldContent);
-      const newImageIds = new Set(extractImageFileIds(newContent));
-      const orphanIds = oldImageIds.filter((fid) => !newImageIds.has(fid));
-      if (orphanIds.length > 0) {
-        this.cleanupImages(orphanIds);
-      }
 
       const rawContent = dto.content || {};
       const rawOldContent = (blog.content || {}) as Record<string, unknown>;

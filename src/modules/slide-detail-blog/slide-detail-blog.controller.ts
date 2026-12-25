@@ -168,7 +168,7 @@ export class SlideDetailBlogController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete a slide detail blog',

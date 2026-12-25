@@ -205,7 +205,7 @@ export class ProgramController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete a program',

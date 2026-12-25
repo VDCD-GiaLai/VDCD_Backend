@@ -72,21 +72,6 @@ export class PageBannerService {
       throw new NotFoundException(`Banner for page '${pageKey}' not found`);
     }
 
-    if (
-      dto.imageUrl &&
-      dto.imageUrl !== banner.imageUrl &&
-      banner.imageFileId
-    ) {
-      this.uploadService
-        .deleteFile(banner.imageFileId)
-        .catch((err) =>
-          this.logger.warn(
-            `Failed to delete old banner image: ${banner.imageFileId}`,
-            err,
-          ),
-        );
-    }
-
     Object.assign(banner, dto);
     const saved = await this.repo.save(banner);
 

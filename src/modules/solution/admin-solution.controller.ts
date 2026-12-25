@@ -169,7 +169,7 @@ export class AdminSolutionController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete a solution (Admin)',
     description:

@@ -136,7 +136,7 @@ export class PartnerController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete a partner',
     description:

@@ -222,10 +222,9 @@ describe('AdminArticleController (Phase 05 Admin APIs & RBAC)', () => {
       expect(roles).not.toContain('viewer');
     });
 
-    it('DELETE /admin/articles/:id is restricted to superadmin only', () => {
+    it('DELETE /admin/articles/:id allows superadmin and editor, since it can be undone', () => {
       const roles = reflector.get<string[]>(ROLES_KEY, controller.remove);
-      expect(roles).toEqual(['superadmin']);
-      expect(roles).not.toContain('editor');
+      expect(roles).toEqual(['superadmin', 'editor']);
       expect(roles).not.toContain('viewer');
     });
 

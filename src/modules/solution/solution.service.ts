@@ -57,89 +57,6 @@ export class SolutionService {
   }
 
   /**
-   * Check if a media fileId is still referenced by other entities (articles, programs, or other solutions).
-   * Prevents accidental deletion of shared media assets from ImageKit.
-   */
-  async isMediaShared(
-    fileId: string,
-    excludeSolutionId?: string,
-  ): Promise<boolean> {
-    if (!fileId) return false;
-    try {
-      // 1. Check other solutions
-      if (this.repo?.createQueryBuilder) {
-        const qbSol = this.repo.createQueryBuilder('s');
-        if (qbSol && typeof qbSol.where === 'function') {
-          qbSol.where(
-            '(s.thumbnail_file_id = :fileId OR s.content::text LIKE :filePattern)',
-            {
-              fileId,
-              filePattern: `%"${fileId}"%`,
-            },
-          );
-          if (excludeSolutionId && typeof qbSol.andWhere === 'function') {
-            qbSol.andWhere('s.id != :excludeSolutionId', { excludeSolutionId });
-          }
-          if (typeof qbSol.getCount === 'function') {
-            const otherSolCount = await qbSol.getCount();
-            if (otherSolCount > 0) return true;
-          }
-        }
-      }
-
-      // 2. Check articles & programs if dataSource is available
-      if (this.dataSource?.query) {
-        const articleCount = await this.dataSource.query(
-          `SELECT count(*)::int as count FROM "article" WHERE thumbnail_file_id = $1 OR content::text LIKE $2`,
-          [fileId, `%"${fileId}"%`],
-        );
-        if (articleCount && articleCount[0]?.count > 0) return true;
-
-        const programCount = await this.dataSource.query(
-          `SELECT count(*)::int as count FROM "program" WHERE thumbnail_file_id = $1 OR content::text LIKE $2`,
-          [fileId, `%"${fileId}"%`],
-        );
-        if (programCount && programCount[0]?.count > 0) return true;
-      }
-
-      return false;
-    } catch (err) {
-      this.logger.warn(
-        `Error checking shared media for ${fileId}, defaulting to preserving`,
-        err,
-      );
-      return true; // Fail-safe: preserve media
-    }
-  }
-
-  /**
-   * Delete a list of image fileIds from ImageKit (fire-and-forget),
-   * verifying orphan policy and preserving any media shared with other entities.
-   */
-  private async cleanupImages(
-    fileIds: string[],
-    currentSolutionId?: string,
-  ): Promise<void> {
-    for (const fileId of fileIds) {
-      try {
-        const shared = await this.isMediaShared(fileId, currentSolutionId);
-        if (shared) {
-          this.logger.log(
-            `Preserving shared media asset on ImageKit: ${fileId}`,
-          );
-          continue;
-        }
-        await this.uploadService.deleteFile(fileId);
-      } catch (err) {
-        this.logger.warn(
-          `Failed to process solution image cleanup: ${fileId}`,
-          err,
-        );
-      }
-    }
-  }
-
-  /**
    * Public list — paginated, filtered, excludes heavy `content` jsonb for performance.
    * Only returns published solutions.
    */
@@ -388,23 +305,8 @@ export class SolutionService {
         }
       }
 
-      let oldThumbnailToDelete: string | null = null;
-      if (
-        dto.thumbnail &&
-        dto.thumbnail !== solution.thumbnail &&
-        solution.thumbnailFileId
-      ) {
-        oldThumbnailToDelete = solution.thumbnailFileId;
-      }
-
-      let orphanIds: string[] = [];
       if (dto.content !== undefined) {
         const newContent = validateDocumentContent(dto.content);
-        const oldContent = solution.content as DocumentContent;
-
-        const oldImageIds = extractImageFileIds(oldContent);
-        const newImageIds = new Set(extractImageFileIds(newContent));
-        orphanIds = oldImageIds.filter((fid) => !newImageIds.has(fid));
 
         const rawContent = newContent as unknown as Record<string, unknown>;
         const rawOldContent = (solution.content || {}) as Record<
@@ -497,12 +399,7 @@ export class SolutionService {
           );
       }
 
-      // Delete replaced thumbnail
-      if (oldThumbnailToDelete) {
-        await this.cleanupImages([oldThumbnailToDelete], id);
-      }
-
-      // Confirm new content images and cleanup orphans
+      // Confirm new content images
       if (dto.content !== undefined) {
         const contentImageIds = extractImageFileIds(
           saved.content as DocumentContent,
@@ -517,24 +414,6 @@ export class SolutionService {
               ),
             );
         }
-        if (orphanIds.length > 0) {
-          await this.cleanupImages(orphanIds, id);
-        }
-      }
-
-      // Handle ImageKit folder move if slug was updated
-      if (dto.slug && dto.slug !== oldSlug) {
-        this.uploadService
-          .moveFolder(
-            `/vdcd/solutions/${oldSlug}`,
-            `/vdcd/solutions/${dto.slug}`,
-          )
-          .catch((err) =>
-            this.logger.warn(
-              `ImageKit moveFolder fallback when renaming slug from ${oldSlug} to ${dto.slug}`,
-              err,
-            ),
-          );
       }
 
       const sidebarConfig = extractSidebarConfig(saved.content);

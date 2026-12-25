@@ -334,7 +334,7 @@ describe('Solution Content & Document Architecture Tests', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should update solution, diff images, cleanup orphans, and confirm new images', async () => {
+    it('should update solution, keep old images and confirm new images', async () => {
       const existingSolution = {
         id: 'sol-uuid-1',
         title: 'Giải pháp cũ',
@@ -391,17 +391,11 @@ describe('Solution Content & Document Architecture Tests', () => {
       await service.update('sol-uuid-1', updateDto);
 
       // Old replaced thumbnail should be deleted
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'old-thumb-fid',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Orphaned block image should be deleted
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'img-fid-to-delete',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Retained image should NOT be deleted
-      expect(mockUploadService.deleteFile).not.toHaveBeenCalledWith(
-        'img-fid-retained',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // New thumbnail and new image should be confirmed
       expect(mockUploadService.confirmUpload).toHaveBeenCalledWith(
         'new-thumb-fid',

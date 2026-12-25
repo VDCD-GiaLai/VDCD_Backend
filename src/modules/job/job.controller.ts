@@ -144,7 +144,7 @@ export class JobController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete a job posting',

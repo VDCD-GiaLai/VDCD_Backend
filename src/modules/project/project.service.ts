@@ -69,88 +69,6 @@ export class ProjectService {
   }
 
   /**
-   * Check if an image fileId is used across other projects, solutions, programs, or articles.
-   */
-  private async isMediaShared(
-    fileId: string,
-    excludeProjectId?: string,
-  ): Promise<boolean> {
-    if (!fileId) return false;
-
-    try {
-      // 1. Check other projects
-      const qbProj = this.rawRepo.createQueryBuilder('p');
-      qbProj.where(
-        'p.thumbnail_file_id = :fileId OR p.content::text LIKE :filePattern OR p.challenge_image_file_id = :fileId OR p.transformation_before_file_id = :fileId OR p.transformation_after_file_id = :fileId',
-        {
-          fileId,
-          filePattern: `%"${fileId}"%`,
-        },
-      );
-      if (excludeProjectId) {
-        qbProj.andWhere('p.id != :excludeProjectId', { excludeProjectId });
-      }
-      const otherProjCount = await qbProj.getCount();
-      if (otherProjCount > 0) return true;
-
-      // 2. Check other entities via dataSource if available
-      if (this.dataSource?.query) {
-        const articleCount = await this.dataSource.query(
-          `SELECT count(*)::int as count FROM "article" WHERE thumbnail_file_id = $1 OR content::text LIKE $2`,
-          [fileId, `%"${fileId}"%`],
-        );
-        if (articleCount && articleCount[0]?.count > 0) return true;
-
-        const solutionCount = await this.dataSource.query(
-          `SELECT count(*)::int as count FROM "solution" WHERE thumbnail_file_id = $1 OR content::text LIKE $2`,
-          [fileId, `%"${fileId}"%`],
-        );
-        if (solutionCount && solutionCount[0]?.count > 0) return true;
-
-        const programCount = await this.dataSource.query(
-          `SELECT count(*)::int as count FROM "program" WHERE thumbnail_file_id = $1 OR content::text LIKE $2`,
-          [fileId, `%"${fileId}"%`],
-        );
-        if (programCount && programCount[0]?.count > 0) return true;
-      }
-
-      return false;
-    } catch (err) {
-      this.logger.warn(
-        `Error checking shared media for ${fileId}, defaulting to preserve: ${err}`,
-      );
-      return true;
-    }
-  }
-
-  /**
-   * Clean up images from ImageKit with shared asset protection.
-   */
-  private async cleanupImages(
-    fileIds: string[],
-    excludeProjectId?: string,
-  ): Promise<void> {
-    for (const fileId of fileIds) {
-      if (!fileId) continue;
-      try {
-        const shared = await this.isMediaShared(fileId, excludeProjectId);
-        if (shared) {
-          this.logger.log(
-            `Preserving shared media asset on ImageKit: ${fileId}`,
-          );
-          continue;
-        }
-        await this.uploadService.deleteFile(fileId);
-      } catch (err) {
-        this.logger.warn(
-          `Failed to process project image cleanup: ${fileId}`,
-          err,
-        );
-      }
-    }
-  }
-
-  /**
    * Rewrites image URLs when moving from old folder key/slug to new slug.
    */
   private rewriteProjectUrls(
@@ -471,14 +389,6 @@ export class ProjectService {
         const oldImageIds = extractImageFileIds(oldContent);
         const newImageIds = new Set(extractImageFileIds(newContent));
 
-        // Delete orphan images removed from document content
-        const removedImageIds = oldImageIds.filter(
-          (fid) => !newImageIds.has(fid),
-        );
-        if (removedImageIds.length > 0) {
-          await this.cleanupImages(removedImageIds, id);
-        }
-
         // Confirm new images added to content
         for (const fileId of newImageIds) {
           if (!oldImageIds.includes(fileId)) {
@@ -521,15 +431,6 @@ export class ProjectService {
           sidebarConfig: dto.sidebarConfig,
         };
       }
-
-      // 2. Handle Thumbnail update
-      if (
-        dto.thumbnail &&
-        dto.thumbnail !== project.thumbnail &&
-        project.thumbnailFileId
-      ) {
-        await this.cleanupImages([project.thumbnailFileId], id);
-      }
       if (
         dto.thumbnailFileId &&
         dto.thumbnailFileId !== project.thumbnailFileId
@@ -559,18 +460,6 @@ export class ProjectService {
         project.province = dto.provinceId
           ? ({ id: dto.provinceId } as any)
           : null;
-      }
-
-      // 4. Folder migration & URL rewriting
-      if (dto.slug && dto.slug !== oldSlug) {
-        this.rewriteProjectUrls(oldSlug, dto.slug, project);
-        await this.migrateImageKitFolder(oldSlug, dto.slug);
-      }
-
-      const targetSlug = project.slug;
-      if (dto.tempFolderKey && dto.tempFolderKey !== targetSlug) {
-        this.rewriteProjectUrls(dto.tempFolderKey, targetSlug, project);
-        await this.migrateImageKitFolder(dto.tempFolderKey, targetSlug);
       }
 
       if (Array.isArray(project.images) && project.images.length > 0) {

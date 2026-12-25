@@ -132,7 +132,7 @@ describe('PHASE 10: Program Backend QA & Regression Test Suite', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('updates program metadata, cleans up replaced thumbnail and orphan content images', async () => {
+    it('updates program metadata, keeps replaced images', async () => {
       const existingProgram = {
         id: 'prg-qa-uuid-1',
         title: 'Tên Cũ',
@@ -191,11 +191,9 @@ describe('PHASE 10: Program Backend QA & Regression Test Suite', () => {
       await service.update('prg-qa-uuid-1', updateDto);
 
       // Cleans up old thumbnail
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'old-thumb-fid',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Cleans up orphaned content image (img-fid-2)
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith('img-fid-2');
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Confirms new thumbnail and new content image
       expect(mockUploadService.confirmUpload).toHaveBeenCalledWith(
         'new-thumb-fid',
