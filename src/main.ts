@@ -90,7 +90,9 @@ async function bootstrap() {
   }
 
   const port = process.env.PORT ?? 3001;
-  await app.listen(port);
+  // Mặc định Node cắt request sau 5 phút, clip 200MB qua mạng chậm cần lâu hơn
+  const server = await app.listen(port);
+  server.requestTimeout = 30 * 60 * 1000;
 
   logger.log(`🚀 API running on http://localhost:${port}/api/v1`, 'Bootstrap');
   logger.log(`📋 Environment: ${process.env.NODE_ENV}`, 'Bootstrap');
