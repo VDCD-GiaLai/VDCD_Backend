@@ -165,17 +165,6 @@ export class SlideService implements OnModuleInit {
     });
     if (!slide) throw new NotFoundException();
 
-    if (dto.imageUrl && dto.imageUrl !== slide.imageUrl && slide.imageFileId) {
-      this.uploadService
-        .deleteFile(slide.imageFileId)
-        .catch((err) =>
-          this.logger.warn(
-            `Failed to delete old slide image: ${slide.imageFileId}`,
-            err,
-          ),
-        );
-    }
-
     // If switching/saving in blog CTA mode and slide already has a detailBlog, sync exact slug
     const normalizedDto = { ...dto };
     if (

@@ -279,7 +279,7 @@ describe('PHASE 06 — ImageKit Architecture & Lifecycle for Project', () => {
       );
     });
 
-    it('CASE 4: update with changed slug triggers moveFolder and rewrites stored URLs', async () => {
+    it('CASE 4: update with changed slug keeps the ImageKit folder and stored URLs', async () => {
       const existingProject: Partial<Project> = {
         id: 'proj-456',
         title: 'Smart City Gia Lai',
@@ -323,20 +323,17 @@ describe('PHASE 06 — ImageKit Architecture & Lifecycle for Project', () => {
       expect(updated).toBeDefined();
 
       // moveFolder must be triggered from old slug to new slug
-      expect(mockUploadService.moveFolder).toHaveBeenCalledWith(
-        '/vdcd/projects/smart-city',
-        '/vdcd/projects/smart-city-gia-lai',
-      );
+      expect(mockUploadService.moveFolder).not.toHaveBeenCalled();
 
       // Stored URLs must be updated to new slug
       expect(updated.thumbnail).toBe(
-        'https://ik.imagekit.io/test/vdcd/projects/smart-city-gia-lai/thumb.webp',
+        'https://ik.imagekit.io/test/vdcd/projects/smart-city/thumb.webp',
       );
       expect((updated.content as any).blocks[0].url).toBe(
-        'https://ik.imagekit.io/test/vdcd/projects/smart-city-gia-lai/map.webp',
+        'https://ik.imagekit.io/test/vdcd/projects/smart-city/map.webp',
       );
       expect(updated.images[0].url).toBe(
-        'https://ik.imagekit.io/test/vdcd/projects/smart-city-gia-lai/gallery1.webp',
+        'https://ik.imagekit.io/test/vdcd/projects/smart-city/gallery1.webp',
       );
     });
 

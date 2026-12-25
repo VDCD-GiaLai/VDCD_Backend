@@ -133,7 +133,7 @@ export class SlideController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete a slide',
     description: 'Permanently delete a slide by ID. Restricted to superadmin.',

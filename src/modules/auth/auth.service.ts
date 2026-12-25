@@ -1,3 +1,4 @@
+import { sameEmail } from '../../common/utils/same-email';
 import {
   Injectable,
   UnauthorizedException,
@@ -43,7 +44,7 @@ export class AuthService {
 
   async login(email: string, password: string) {
     const user = await this.userRepo.findOne({
-      where: { email },
+      where: { email: sameEmail(email) },
       select: {
         id: true,
         username: true,

@@ -190,7 +190,7 @@ export class ProjectController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete a project',
     description:

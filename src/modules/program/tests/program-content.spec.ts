@@ -326,7 +326,7 @@ describe('Program Content & Document Architecture Tests', () => {
       });
     });
 
-    it('should clean up orphan images from ImageKit on update', async () => {
+    it('should keep removed images on ImageKit after update', async () => {
       const existingProgram = {
         id: 'prg-1',
         thumbnail: 'thumb.jpg',
@@ -377,9 +377,7 @@ describe('Program Content & Document Architecture Tests', () => {
 
       await service.update('prg-1', updateDto);
       // img-to-delete should be deleted from ImageKit
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'img-to-delete',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // new-img-added should be confirmed on ImageKit
       expect(mockUploadService.confirmUpload).toHaveBeenCalledWith(
         'new-img-added',

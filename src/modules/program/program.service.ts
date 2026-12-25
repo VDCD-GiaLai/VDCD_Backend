@@ -56,19 +56,6 @@ export class ProgramService {
   }
 
   /**
-   * Delete a list of image fileIds from ImageKit (fire-and-forget).
-   */
-  private cleanupImages(fileIds: string[]): void {
-    for (const fileId of fileIds) {
-      this.uploadService
-        .deleteFile(fileId)
-        .catch((err) =>
-          this.logger.warn(`Failed to delete program image: ${fileId}`, err),
-        );
-    }
-  }
-
-  /**
    * Public list — paginated, filtered, excludes heavy `content` jsonb for performance.
    * Only returns published programs.
    */
@@ -339,23 +326,8 @@ export class ProgramService {
         }
       }
 
-      let oldThumbnailToDelete: string | null = null;
-      if (
-        dto.thumbnail &&
-        dto.thumbnail !== program.thumbnail &&
-        program.thumbnailFileId
-      ) {
-        oldThumbnailToDelete = program.thumbnailFileId;
-      }
-
-      let orphanIds: string[] = [];
       if (dto.content !== undefined) {
         const newContent = validateDocumentContent(dto.content);
-        const oldContent = program.content as DocumentContent;
-
-        const oldImageIds = extractImageFileIds(oldContent);
-        const newImageIds = new Set(extractImageFileIds(newContent));
-        orphanIds = oldImageIds.filter((fid) => !newImageIds.has(fid));
 
         const rawContent = newContent as unknown as Record<string, unknown>;
         const rawOldContent = (program.content || {}) as Record<
@@ -433,12 +405,7 @@ export class ProgramService {
           );
       }
 
-      // Delete replaced thumbnail
-      if (oldThumbnailToDelete) {
-        this.cleanupImages([oldThumbnailToDelete]);
-      }
-
-      // Confirm new content images and cleanup orphans
+      // Confirm new content images
       if (dto.content !== undefined) {
         const contentImageIds = extractImageFileIds(
           saved.content as DocumentContent,
@@ -452,9 +419,6 @@ export class ProgramService {
                 err,
               ),
             );
-        }
-        if (orphanIds.length > 0) {
-          this.cleanupImages(orphanIds);
         }
       }
 

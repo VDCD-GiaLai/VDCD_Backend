@@ -43,17 +43,6 @@ export class PartnerService {
     const partner = await this.repo.findOne({ where: { id } });
     if (!partner) throw new NotFoundException();
 
-    if (dto.logo && dto.logo !== partner.logo && partner.logoFileId) {
-      this.uploadService
-        .deleteFile(partner.logoFileId)
-        .catch((err) =>
-          this.logger.warn(
-            `Failed to delete old logo: ${partner.logoFileId}`,
-            err,
-          ),
-        );
-    }
-
     Object.assign(partner, dto);
     const saved = await this.repo.save(partner);
     if (dto.logoFileId && dto.logoFileId !== partner.logoFileId) {

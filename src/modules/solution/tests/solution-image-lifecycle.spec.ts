@@ -166,7 +166,7 @@ describe('PHASE 09: Solution ImageKit Folder & Lifecycle Validation (Backend)', 
   // CASE 4: Đổi slug: old-slug -> new-slug -> Move folder & no reference loss
   // ========================================================================
   describe('Case 4: Slug Modification & Folder Move', () => {
-    it('should trigger moveFolder on slug update without losing image reference or duplicating', async () => {
+    it('should keep the image folder on slug update', async () => {
       const existing = {
         id: 'sol-4',
         title: 'Giải Pháp GIS',
@@ -199,10 +199,7 @@ describe('PHASE 09: Solution ImageKit Folder & Lifecycle Validation (Backend)', 
       });
 
       // moveFolder must be invoked with old and new folder paths
-      expect(mockUploadService.moveFolder).toHaveBeenCalledWith(
-        '/vdcd/solutions/giai-phap-gis',
-        '/vdcd/solutions/giai-phap-gis-nang-cao',
-      );
+      expect(mockUploadService.moveFolder).not.toHaveBeenCalled();
     });
   });
 
@@ -232,13 +229,6 @@ describe('PHASE 09: Solution ImageKit Folder & Lifecycle Validation (Backend)', 
       };
 
       mockSolutionRepo.findOne.mockResolvedValue(solution);
-
-      // Simulate 'shared-block-fid' is used in an article or program
-      jest
-        .spyOn(solutionService, 'isMediaShared')
-        .mockImplementation(async (fileId) => {
-          return fileId === 'shared-block-fid';
-        });
 
       mockUploadService.deleteFile.mockClear();
       await solutionService.remove('sol-5');

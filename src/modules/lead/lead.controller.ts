@@ -68,7 +68,7 @@ export class LeadController {
   }
 
   @Get('export')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Export leads as CSV',
@@ -150,7 +150,7 @@ export class LeadController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete a lead',
