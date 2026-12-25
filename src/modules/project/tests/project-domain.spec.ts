@@ -252,7 +252,7 @@ describe('Project Domain & Document Model Refactor Tests (Phase 05)', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should update project content via PATCH /projects/:id with image diffing and orphan cleanup', async () => {
+    it('should update project content via PATCH /projects/:id with image diffing, keeping removed files', async () => {
       const existingProject = {
         id: 'proj-uuid-1',
         title: 'Dự án Cũ',
@@ -317,7 +317,7 @@ describe('Project Domain & Document Model Refactor Tests (Phase 05)', () => {
       expect(mockUploadService.confirmUpload).toHaveBeenCalledWith('new-fid-3');
 
       // Cleans up removed image
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith('delete-fid-1');
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
     });
 
     it('should reject invalid document content on update with BadRequestException', async () => {

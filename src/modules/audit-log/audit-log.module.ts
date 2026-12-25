@@ -1,6 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { bindAuditContext } from './audit-context';
 import { AuditLog } from './audit-log.entity';
 import { AuditLogController } from './audit-log.controller';
 import { AuditLogInterceptor } from './audit-log.interceptor';
@@ -14,4 +16,10 @@ import { AuditLogService } from './audit-log.service';
     { provide: APP_INTERCEPTOR, useClass: AuditLogInterceptor },
   ],
 })
-export class AuditLogModule {}
+export class AuditLogModule implements OnModuleInit {
+  constructor(@InjectDataSource() private dataSource: DataSource) {}
+
+  onModuleInit() {
+    bindAuditContext(this.dataSource);
+  }
+}

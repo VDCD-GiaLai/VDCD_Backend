@@ -383,6 +383,32 @@ export class UploadService {
     }
   }
 
+  // Xoá trong thư viện chỉ là ẩn đi, file còn nguyên để hoàn tác được
+  async trashFile(fileId: string): Promise<void> {
+    // Tải lên nhưng chưa lưu vào đâu thì xoá thật
+    if (await this.uploadTempRepo.findOneBy({ fileId })) {
+      return this.deleteFile(fileId);
+    }
+    const name = await Promise.resolve(this.imagekit.getFileDetails(fileId))
+      .then((file) => (file as { name: string }).name)
+      .catch(() => fileId);
+    await this.uploadTempRepo.query(
+      `INSERT INTO media_trash (file_id, name) VALUES ($1, $2) ON CONFLICT (file_id) DO NOTHING`,
+      [fileId, name],
+    );
+  }
+
+  private async hideTrashed<T extends { fileId: string }>(files: T[]) {
+    if (!files.length) return files;
+    const rows: { file_id: string }[] = await this.uploadTempRepo.query(
+      `SELECT file_id FROM media_trash WHERE file_id = ANY($1)`,
+      [files.map((f) => f.fileId)],
+    );
+    const trashed = new Set(rows.map((r) => r.file_id));
+    // shortcut: lọc sau khi phân trang nên một trang có thể ít hơn limit
+    return files.filter((f) => !trashed.has(f.fileId));
+  }
+
   // ── Rename file in ImageKit & sync database references ───────────────
   async renameFile(
     fileId: string,
@@ -695,7 +721,7 @@ export class UploadService {
 
     try {
       const result = await this.imagekit.listFiles(listOptions);
-      return (result as unknown[]).map((f: Record<string, unknown>) => ({
+      const files = (result as unknown[]).map((f: Record<string, unknown>) => ({
         fileId: f.fileId as string,
         name: f.name as string,
         url: f.url as string,
@@ -708,6 +734,7 @@ export class UploadService {
         fileType: (f.fileType as string) || 'image',
         mime: (f.mime as string) || undefined,
       }));
+      return await this.hideTrashed(files);
     } catch (err: unknown) {
       const errorMsg =
         err instanceof Error

@@ -105,7 +105,7 @@ export class OperationFieldController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete an operation field',
     description:

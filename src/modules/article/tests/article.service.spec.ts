@@ -154,7 +154,7 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
 
   // ── Update ───────────────────────────────────────────────────────
   describe('update', () => {
-    it('should update article and delete orphan image fileIds on ImageKit', async () => {
+    it('keeps replaced content images so the edit can be undone', async () => {
       repo.findOne.mockResolvedValue({ ...mockArticle });
 
       const updatedDoc: DocumentContent = {
@@ -176,13 +176,12 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
         content: updatedDoc,
       });
 
-      // Verifies old orphan image file_img_1 was deleted from ImageKit
-      expect(uploadService.deleteFile).toHaveBeenCalledWith('file_img_1');
+      expect(uploadService.deleteFile).not.toHaveBeenCalled();
       // Verifies new image file_img_2 was confirmed
       expect(uploadService.confirmUpload).toHaveBeenCalledWith('file_img_2');
     });
 
-    it('should delete old thumbnail when thumbnail is replaced', async () => {
+    it('keeps the old thumbnail so the edit can be undone', async () => {
       repo.findOne.mockResolvedValue({ ...mockArticle });
 
       await service.update('art-uuid-1', {
@@ -190,8 +189,7 @@ describe('ArticleService (Phase 04 & 05 Domain & Admin Lifecycle)', () => {
         thumbnailFileId: 'thumb_file_brand_new',
       });
 
-      // Verifies old thumbnail was deleted
-      expect(uploadService.deleteFile).toHaveBeenCalledWith('thumb_file_1');
+      expect(uploadService.deleteFile).not.toHaveBeenCalled();
       // Verifies new thumbnail was confirmed
       expect(uploadService.confirmUpload).toHaveBeenCalledWith(
         'thumb_file_brand_new',

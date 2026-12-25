@@ -495,25 +495,9 @@ export class OrganizationService implements OnModuleInit {
       if (dto.announcement?.imageFileId) {
         await this.uploadService.confirmUpload(dto.announcement.imageFileId);
       }
-      const oldAnnouncementFileId = org.announcement?.imageFileId;
-      if (
-        oldAnnouncementFileId &&
-        dto.announcement !== undefined &&
-        oldAnnouncementFileId !== dto.announcement?.imageFileId
-      ) {
-        await this.uploadService.deleteFile(oldAnnouncementFileId);
-      }
 
       if (dto.leader?.avatarFileId) {
         await this.uploadService.confirmUpload(dto.leader.avatarFileId);
-      }
-      const oldLeaderFileId = org.leader?.avatarFileId;
-      if (
-        oldLeaderFileId &&
-        dto.leader !== undefined &&
-        oldLeaderFileId !== dto.leader?.avatarFileId
-      ) {
-        await this.uploadService.deleteFile(oldLeaderFileId);
       }
     }
 

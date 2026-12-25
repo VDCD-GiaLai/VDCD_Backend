@@ -149,7 +149,7 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
       ).rejects.toThrow(ConflictException);
     });
 
-    it('updates solution metadata, cleans up replaced thumbnail and orphaned content images', async () => {
+    it('updates solution metadata, keeps replaced images', async () => {
       const existingSolution = {
         id: 'sol-qa-uuid-1',
         title: 'Tên Giải Pháp Cũ',
@@ -208,13 +208,9 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
       await service.update('sol-qa-uuid-1', updateDto);
 
       // Deletes old replaced thumbnail
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'fid-old-thumb',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Deletes orphaned image from content diff
-      expect(mockUploadService.deleteFile).toHaveBeenCalledWith(
-        'img-fid-orphaned',
-      );
+      expect(mockUploadService.deleteFile).not.toHaveBeenCalled();
       // Confirms new thumbnail and new content image
       expect(mockUploadService.confirmUpload).toHaveBeenCalledWith(
         'fid-new-thumb',
@@ -488,7 +484,7 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
       );
     });
 
-    it('triggers moveFolder when slug changes during update', async () => {
+    it('keeps the folder when slug changes during update', async () => {
       const existing = {
         id: 'sol-rename-1',
         title: 'Giải pháp Đổi Slug',
@@ -507,10 +503,7 @@ describe('PHASE 11: Solution Backend Final QA & Full Regression Test Suite', () 
         slug: 'giai-phap-slug-moi',
       });
 
-      expect(mockUploadService.moveFolder).toHaveBeenCalledWith(
-        '/vdcd/solutions/giai-phap-slug-cu',
-        '/vdcd/solutions/giai-phap-slug-moi',
-      );
+      expect(mockUploadService.moveFolder).not.toHaveBeenCalled();
     });
   });
 

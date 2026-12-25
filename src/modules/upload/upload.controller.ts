@@ -760,7 +760,7 @@ export class UploadController {
   @ApiOperation({
     summary: 'Delete uploaded file',
     description:
-      'Delete a file from ImageKit by its file ID. Restricted to superadmin.',
+      'Hide a file from the media library. The file is kept so it can be restored.',
   })
   @ApiParam({
     name: 'fileId',
@@ -771,7 +771,7 @@ export class UploadController {
     description: 'File deleted successfully.',
   })
   deleteFile(@Param('fileId') fileId: string) {
-    return this.service.deleteFile(fileId);
+    return this.service.trashFile(fileId);
   }
 
   // ── Rename file ────────────────────────────────────────────────────

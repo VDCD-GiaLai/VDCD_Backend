@@ -406,7 +406,7 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
   // =========================================================================
   // TEST 9: slug changed
   // =========================================================================
-  it('✓ 9. slug changed: renames ImageKit folder and rewrites all image URLs in project', async () => {
+  it('✓ 9. slug changed: keeps ImageKit folder and image URLs so history can be undone', async () => {
     const oldSlug = validProjectSlug;
     const newSlug = 'smart-city-gia-lai-v2';
 
@@ -451,19 +451,16 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
       slug: newSlug,
     });
 
-    expect(mockImageKit.moveFolder).toHaveBeenCalledWith({
-      sourceFolderPath: `/vdcd/projects/${oldSlug}`,
-      destinationPath: `/vdcd/projects/${newSlug}`,
-    });
-    expect(updated.thumbnail).toContain(`/vdcd/projects/${newSlug}/thumb.webp`);
+    expect(mockImageKit.moveFolder).not.toHaveBeenCalled();
+    expect(updated.thumbnail).toContain(`/vdcd/projects/${oldSlug}/thumb.webp`);
     expect(updated.challengeImage).toContain(
-      `/vdcd/projects/${newSlug}/challenge.webp`,
+      `/vdcd/projects/${oldSlug}/challenge.webp`,
     );
     expect((updated.content as any).blocks[0].url).toContain(
-      `/vdcd/projects/${newSlug}/block-1.webp`,
+      `/vdcd/projects/${oldSlug}/block-1.webp`,
     );
     expect(updated.images[0].url).toContain(
-      `/vdcd/projects/${newSlug}/gallery-1.webp`,
+      `/vdcd/projects/${oldSlug}/gallery-1.webp`,
     );
   });
 
@@ -503,7 +500,7 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
   // =========================================================================
   // TEST 11: replace image
   // =========================================================================
-  it('✓ 11. replace image: replaces thumbnail, cleans up old thumbnail from ImageKit, confirms new', async () => {
+  it('✓ 11. replace image: replaces thumbnail, keeps old thumbnail on ImageKit, confirms new', async () => {
     mockDataSource.transaction.mockImplementationOnce(async (cb: any) => {
       const mockProj: any = {
         id: validProjectId,
@@ -529,7 +526,7 @@ describe('PHASE 07 — Backend Upload Security & Lifecycle', () => {
     });
 
     // Old thumbnail deleted
-    expect(mockImageKit.deleteFile).toHaveBeenCalledWith('old-thumb-fid');
+    expect(mockImageKit.deleteFile).not.toHaveBeenCalled();
     // New thumbnail confirmed
     expect(mockUploadTempRepo.update).toHaveBeenCalledWith(
       { fileId: 'new-thumb-fid' },

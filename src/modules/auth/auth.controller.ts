@@ -50,7 +50,15 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  // Trang admin gọi từ một địa chỉ, nên đếm riêng theo từng email
+  @Throttle({
+    default: {
+      ttl: 60000,
+      limit: 5,
+      getTracker: (req: Record<string, any>) =>
+        `${req.ip}:${String(req.body?.email).toLowerCase()}`,
+    },
+  })
   @Post('login')
   @ApiOperation({
     summary: 'Login to system',

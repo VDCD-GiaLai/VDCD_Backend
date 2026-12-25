@@ -8,7 +8,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 @ApiTags('Dashboard')
 @Controller('dashboard')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('superadmin')
+@Roles('superadmin', 'editor')
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 

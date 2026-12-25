@@ -106,19 +106,6 @@ export class ArticleService implements OnModuleInit {
   }
 
   /**
-   * Delete a list of image fileIds from ImageKit (fire-and-forget).
-   */
-  private cleanupImages(fileIds: string[]): void {
-    for (const fileId of fileIds) {
-      this.uploadService
-        .deleteFile(fileId)
-        .catch((err) =>
-          this.logger.warn(`Failed to delete article image: ${fileId}`, err),
-        );
-    }
-  }
-
-  /**
    * Public list — paginated, filtered, excludes heavy `content` jsonb for performance.
    */
   async findAll(dto: ArticleFilterDto) {
@@ -572,24 +559,8 @@ export class ArticleService implements OnModuleInit {
         }
       }
 
-      let oldThumbnailToDelete: string | null = null;
-      if (
-        dto.thumbnail &&
-        dto.thumbnail !== article.thumbnail &&
-        article.thumbnailFileId
-      ) {
-        oldThumbnailToDelete = article.thumbnailFileId;
-      }
-
-      let orphanIds: string[] = [];
       if (dto.content !== undefined) {
         const newContent = validateDocumentContent(dto.content);
-        const oldContent = article.content as DocumentContent;
-
-        const oldImageIds = extractImageFileIds(oldContent);
-        const newImageIds = new Set(extractImageFileIds(newContent));
-        orphanIds = oldImageIds.filter((fid) => !newImageIds.has(fid));
-
         const rawContent = newContent as unknown as Record<string, unknown>;
         const rawOldContent = (article.content || {}) as Record<
           string,
@@ -662,20 +633,7 @@ export class ArticleService implements OnModuleInit {
 
       const saved = await manager.save(article);
 
-      // Post-commit side effects:
-      if (oldThumbnailToDelete) {
-        this.uploadService
-          .deleteFile(oldThumbnailToDelete)
-          .catch((err) =>
-            this.logger.warn(
-              `Failed to delete old thumbnail: ${oldThumbnailToDelete}`,
-              err,
-            ),
-          );
-      }
-      if (orphanIds.length > 0) {
-        this.cleanupImages(orphanIds);
-      }
+      // Post-commit side effects: giữ ảnh cũ để còn hoàn tác được
       if (dto.thumbnailFileId && dto.thumbnailFileId !== oldThumbnailFileId) {
         this.uploadService
           .confirmUpload(dto.thumbnailFileId)

@@ -203,7 +203,7 @@ export class AdminArticleController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete an article',
     description:

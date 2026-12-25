@@ -182,7 +182,7 @@ export class AdminProjectController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiOperation({
     summary: 'Delete a project (Admin)',
     description:

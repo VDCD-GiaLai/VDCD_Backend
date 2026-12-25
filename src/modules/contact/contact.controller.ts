@@ -68,7 +68,7 @@ export class ContactController {
   }
 
   @Get('export')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Export contacts as CSV',
@@ -150,7 +150,7 @@ export class ContactController {
   }
 
   @Delete(':id')
-  @Roles('superadmin')
+  @Roles('superadmin', 'editor')
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Delete a contact',
