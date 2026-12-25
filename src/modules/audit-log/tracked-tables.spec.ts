@@ -2,8 +2,15 @@ import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { TRACKED } from './tracked-tables';
 
-// Không hoàn tác được, chỉ superadmin hoặc hệ thống đụng tới
-const UNTRACKED = ['admin_user', 'audit_log', 'upload_temp'];
+// Không hoàn tác được, chỉ superadmin hoặc hệ thống đụng tới.
+// ai_setting chứa khóa API nên không chép vào lịch sử; blog_event chỉ là số đếm
+const UNTRACKED = [
+  'admin_user',
+  'ai_setting',
+  'audit_log',
+  'blog_event',
+  'upload_temp',
+];
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

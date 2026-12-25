@@ -48,6 +48,20 @@ api.doimoisangtaogialai.vn, api.doimoisangtaogialai.com {
 		path /api/* /public/*
 	}
 
+	# Các API gọi AI chạy lâu hơn 60s
+	@ai_paths path /api/v1/admin/ai/* /api/v1/admin/articles/auto-draft
+
+	handle @ai_paths {
+		reverse_proxy backend:3001 {
+			header_up X-Real-IP {remote_host}
+
+			transport http {
+				dial_timeout 10s
+				response_header_timeout 300s
+			}
+		}
+	}
+
 	handle @allowed_paths {
 		reverse_proxy backend:3001 {
 			health_uri /api/v1/health
