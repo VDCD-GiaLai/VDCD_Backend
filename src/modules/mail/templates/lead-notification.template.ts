@@ -194,7 +194,7 @@ export function renderLeadNotificationTemplate(
                   <td width="50%" style="padding-bottom:24px; vertical-align:top; padding-left:12px;">
                     <div class="text-muted" style="font-family:${fontFamily}; font-size:12px; font-weight:600; color:#94a3b8; margin-bottom:6px;">Email</div>
                     <div style="font-family:${fontFamily}; font-size:16px; font-weight:700; color:#e80002;">
-                      <a href="mailto:${escapeHtml(lead.email)}" style="color:#e80002; text-decoration:none;">${escapeHtml(lead.email)}</a>
+                      <a href="mailto:${escapeHtml(lead.email ?? '')}" style="color:#e80002; text-decoration:none;">${escapeHtml(lead.email ?? '')}</a>
                     </div>
                   </td>
                 </tr>

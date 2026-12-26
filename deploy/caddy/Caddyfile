@@ -35,12 +35,18 @@ api.doimoisangtaogialai.vn, api.doimoisangtaogialai.com {
 
 	# Ghi log truy cập có xoay vòng tự động (tránh đầy ổ cứng VPS)
 	log {
+		# Không ghi khóa bí mật trong đường dẫn (webhook chatbot) vào log
+		format filter {
+			wrap json
+			request>uri query {
+				delete token
+			}
+		}
 		output file /var/log/caddy/access.log {
 			roll_size 10mb
 			roll_keep 5
 			roll_keep_for 720h
 		}
-		format json
 	}
 
 	# Chỉ cho phép định tuyến vào /api/* và /public/*
@@ -49,7 +55,7 @@ api.doimoisangtaogialai.vn, api.doimoisangtaogialai.com {
 	}
 
 	# Các API gọi AI chạy lâu hơn 60s
-	@ai_paths path /api/v1/admin/ai/* /api/v1/admin/articles/auto-draft
+	@ai_paths path /api/v1/admin/ai/* /api/v1/admin/chatbot/ask /api/v1/admin/articles/auto-draft
 
 	handle @ai_paths {
 		reverse_proxy backend:3001 {

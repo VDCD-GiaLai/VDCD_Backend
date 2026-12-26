@@ -97,6 +97,24 @@ export class LeadService {
     return { message: 'Gửi thành công. Chúng tôi sẽ liên hệ sớm nhất!' };
   }
 
+  /** Khách để lại số điện thoại khi chat với bot (không đi qua API công khai) */
+  async createFromChat({ phone, message }: { phone: string; message: string }) {
+    const lead = await this.repo.save(
+      this.repo.create({
+        fullName: 'Khách từ khung chat',
+        email: null,
+        phone,
+        subject: 'Cần gọi lại',
+        message: message.slice(0, 4000),
+        source: 'chatbot',
+      }),
+    );
+    await this.mailService
+      .sendChatLeadNotification(lead)
+      .catch((err) => this.logger.error('Lead mail error:', err));
+    return lead;
+  }
+
   async findAll(dto: FilterLeadDto) {
     const { page = 1, limit = 20, isRead } = dto;
     const where: any = {};

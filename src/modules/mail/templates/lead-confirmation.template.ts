@@ -128,7 +128,7 @@ export function renderLeadConfirmationTemplate(lead: Lead): string {
                   <td class="text-secondary" style="padding:16px 20px; color:#4b5563; line-height:1.8;">
                     <strong>• Họ và tên:</strong> ${escapeHtml(lead.fullName)}<br>
                     <strong>• Vị trí:</strong> ${escapeHtml(lead.subject || 'Ứng tuyển chung')}<br>
-                    <strong>• Email:</strong> ${escapeHtml(lead.email)}<br>
+                    <strong>• Email:</strong> ${escapeHtml(lead.email ?? '')}<br>
                     ${lead.phone ? `<strong>• Số điện thoại:</strong> ${escapeHtml(lead.phone)}<br>` : ''}
                     ${formattedDob ? `<strong>• Ngày sinh:</strong> ${formattedDob}<br>` : ''}
                     ${lead.experienceYears ? `<strong>• Kinh nghiệm:</strong> ${escapeHtml(lead.experienceYears)}<br>` : ''}

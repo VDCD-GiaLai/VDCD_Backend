@@ -44,6 +44,7 @@ const SKIPPED = [
   'auth/refresh',
   'auth/logout',
   // Chỉ gọi AI, không đổi dữ liệu
+  'admin/chatbot/ask',
   'admin/ai/test',
   'admin/ai/smart-import',
   // Lượt đọc blog công khai

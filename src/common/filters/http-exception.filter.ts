@@ -1,3 +1,4 @@
+import { safeUrl } from '../utils/safe-url';
 import {
   ExceptionFilter,
   Catch,
@@ -35,7 +36,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     // Only log 5xx — 4xx are client errors, no need to alert
     if (status >= 500) {
       this.logger.error(
-        `${req.method} ${req.url} — ${status}`,
+        `${req.method} ${safeUrl(req.url)} — ${status}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
     }
@@ -44,7 +45,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       message,
       timestamp: new Date().toISOString(),
-      path: req.url,
+      path: safeUrl(req.url),
     });
   }
 }

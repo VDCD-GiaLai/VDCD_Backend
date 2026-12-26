@@ -41,6 +41,7 @@ import { MegaMenuModule } from './modules/mega-menu/mega-menu.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { AiSettingsModule } from './modules/ai-settings/ai-settings.module';
 import { AutoBlogModule } from './modules/auto-blog/auto-blog.module';
+import { ChatbotModule } from './modules/chatbot/chatbot.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -87,6 +88,7 @@ import { AutoBlogModule } from './modules/auto-blog/auto-blog.module';
     AuditLogModule,
     AutoBlogModule,
     AiSettingsModule,
+    ChatbotModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -128,6 +128,21 @@ export class MailService {
     }
   }
 
+  /** Báo nội bộ có khách để lại số trong khung chat */
+  async sendChatLeadNotification(lead: Lead) {
+    const to = this.config.get<string>('MAIL_ADMIN');
+    if (!to) return;
+    const adminUrl = this.config.get('ADMIN_URL') || 'http://localhost:3002';
+    const safe = (value: string) =>
+      value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    await this.sendMail({
+      from: this.getFromEmail(),
+      to,
+      subject: `[VDCD Group] Khách chat cần gọi lại: ${lead.phone}`,
+      html: `<p>Số điện thoại: <b>${safe(lead.phone)}</b></p><p>Khách đã hỏi:</p><p style="white-space:pre-wrap">${safe(lead.message ?? '')}</p><p><a href="${safe(adminUrl)}/leads">Mở danh sách lead</a></p>`,
+    });
+  }
+
   /** Send internal notification for a new contact submission & confirmation email to user */
   async sendContactNotification(contact: Contact) {
     const adminUrl = this.config.get('ADMIN_URL') || 'http://localhost:3002';

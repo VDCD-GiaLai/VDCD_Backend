@@ -13,8 +13,9 @@ export class Lead {
   @Column({ name: 'full_name', length: 255 })
   fullName: string;
 
-  @Column({ length: 255 })
-  email: string;
+  // Lead từ khung chat chỉ có số điện thoại
+  @Column({ type: 'varchar', nullable: true, length: 255 })
+  email: string | null;
 
   @Column({ nullable: true, length: 20 })
   phone: string;

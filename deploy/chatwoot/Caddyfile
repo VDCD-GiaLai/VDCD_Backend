@@ -1,0 +1,4 @@
+{$CHAT_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy rails:3000
+}

@@ -9,5 +9,6 @@ import { LeadController } from './lead.controller';
   imports: [TypeOrmModule.forFeature([Lead])],
   providers: [LeadService],
   controllers: [LeadController],
+  exports: [LeadService],
 })
 export class LeadModule {}

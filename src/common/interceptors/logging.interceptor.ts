@@ -8,6 +8,7 @@ import {
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { Request } from 'express';
+import { safeUrl } from '../utils/safe-url';
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
@@ -15,7 +16,8 @@ export class LoggingInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req = context.switchToHttp().getRequest<Request>();
-    const { method, url, ip } = req;
+    const { method, ip } = req;
+    const url = safeUrl(req.url);
     const userAgent = req.get('user-agent') ?? '';
     const start = Date.now();
 
