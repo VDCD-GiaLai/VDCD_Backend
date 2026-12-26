@@ -40,7 +40,7 @@ export interface ChatwootEvent {
   message_type?: string;
   sender?: { type?: string };
   account?: { id?: number };
-  conversation?: { id?: number; status?: string };
+  conversation?: { id?: number; status?: string; channel?: string };
 }
 
 /** Chỉ nhận số điện thoại khách thực sự gõ, không tin số do AI tự nghĩ ra */
@@ -149,6 +149,16 @@ export class ChatbotService {
     );
     await redis.ltrim(historyKey, -HISTORY_TURNS, -1);
     await redis.expire(historyKey, 24 * 3600);
+
+    // Thư gửi đi không thu lại được: chỉ soạn nháp để nhân viên tự gửi.
+    // Không tự ghi lead vì số trong chữ ký thư chưa chắc là số cần gọi
+    if (event.conversation.channel === 'Channel::Email') {
+      await this.chatwoot(config, account, id, 'messages', {
+        content: `Nháp trả lời (chưa gửi cho khách):\n\n${result.reply}`,
+        private: true,
+      });
+      return toHuman();
+    }
 
     await this.chatwoot(config, account, id, 'messages', {
       content: result.reply,

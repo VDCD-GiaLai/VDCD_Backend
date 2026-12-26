@@ -17,8 +17,21 @@ const KEYS = {
   chatwootUrl: 'chatwootUrl',
   botToken: 'chatwootBotToken',
   secret: 'chatbotWebhookSecret',
+  zaloAppId: 'zaloAppId',
+  zaloAppSecret: 'zaloAppSecret',
+  zaloOaSecret: 'zaloOaSecret',
+  zaloRefreshToken: 'zaloRefreshToken',
+  zaloInbox: 'chatwootZaloInbox',
 } as const;
-const ENCRYPTED: string[] = [KEYS.botToken, KEYS.secret];
+const ACCESS_KEY = 'zaloAccessToken';
+const ENCRYPTED: string[] = [
+  KEYS.botToken,
+  KEYS.secret,
+  KEYS.zaloAppSecret,
+  KEYS.zaloOaSecret,
+  KEYS.zaloRefreshToken,
+  ACCESS_KEY,
+];
 
 export interface ChatbotConfig {
   enabled: boolean;
@@ -26,6 +39,11 @@ export interface ChatbotConfig {
   chatwootUrl: string;
   botToken: string;
   secret: string;
+  zaloAppId: string;
+  zaloAppSecret: string;
+  zaloOaSecret: string;
+  zaloRefreshToken: string;
+  zaloInbox: string;
 }
 
 /** Lưu chung bảng ai_setting, token được mã hóa */
@@ -39,9 +57,38 @@ export class ChatbotSettingsService {
   ) {}
 
   async config(): Promise<ChatbotConfig> {
-    const rows = await this.repo.findBy({ key: In(Object.values(KEYS)) });
+    const read = await this.reader(Object.values(KEYS));
+    return {
+      enabled: read(KEYS.enabled) === 'true',
+      tone: read(KEYS.tone) || DEFAULT_TONE,
+      chatwootUrl: read(KEYS.chatwootUrl).replace(/\/+$/, ''),
+      botToken: read(KEYS.botToken),
+      secret: read(KEYS.secret),
+      zaloAppId: read(KEYS.zaloAppId),
+      zaloAppSecret: read(KEYS.zaloAppSecret),
+      zaloOaSecret: read(KEYS.zaloOaSecret),
+      zaloRefreshToken: read(KEYS.zaloRefreshToken),
+      zaloInbox: read(KEYS.zaloInbox),
+    };
+  }
+
+  /** Access token Zalo còn hạn ít nhất 1 phút, không có thì chuỗi rỗng */
+  async zaloAccessToken(): Promise<string> {
+    const read = await this.reader([ACCESS_KEY]);
+    const [expires, token] = read(ACCESS_KEY).split('|');
+    return token && Number(expires) > Date.now() + 60_000 ? token : '';
+  }
+
+  /** Zalo đổi refresh token sau mỗi lần dùng: lưu nó trước để không mất quyền */
+  async saveZaloTokens(refresh: string, access: string, expiresIn: number) {
+    await this.save(KEYS.zaloRefreshToken, refresh);
+    await this.save(ACCESS_KEY, `${Date.now() + expiresIn * 1000}|${access}`);
+  }
+
+  private async reader(keys: string[]) {
+    const rows = await this.repo.findBy({ key: In(keys) });
     const db = new Map(rows.map((row) => [row.key, row.value]));
-    const read = (key: string) => {
+    return (key: string) => {
       const value = db.get(key);
       if (!value || !ENCRYPTED.includes(key)) return value ?? '';
       try {
@@ -50,13 +97,6 @@ export class ChatbotSettingsService {
         this.logger.warn(`Không giải mã được ${key}, cần nhập lại`);
         return '';
       }
-    };
-    return {
-      enabled: read(KEYS.enabled) === 'true',
-      tone: read(KEYS.tone) || DEFAULT_TONE,
-      chatwootUrl: read(KEYS.chatwootUrl).replace(/\/+$/, ''),
-      botToken: read(KEYS.botToken),
-      secret: read(KEYS.secret),
     };
   }
 
@@ -73,6 +113,13 @@ export class ChatbotSettingsService {
       chatwootUrl: config.chatwootUrl,
       hasBotToken: !!config.botToken,
       webhookPath: `/api/v1/chatbot/webhook?token=${config.secret}`,
+      zaloAppId: config.zaloAppId,
+      zaloInbox: config.zaloInbox,
+      hasZaloAppSecret: !!config.zaloAppSecret,
+      hasZaloOaSecret: !!config.zaloOaSecret,
+      hasZaloRefreshToken: !!config.zaloRefreshToken,
+      zaloWebhookPath: '/api/v1/chatbot/zalo',
+      zaloOutboundPath: `/api/v1/chatbot/zalo/outbound?token=${config.secret}`,
     };
   }
 
@@ -82,6 +129,8 @@ export class ChatbotSettingsService {
       const key = KEYS[field as keyof UpdateChatbotDto];
       if (value === '') await this.repo.delete({ key });
       else await this.save(key, String(value));
+      // Đổi thông tin Zalo thì bỏ access token cũ
+      if (key.startsWith('zalo')) await this.repo.delete({ key: ACCESS_KEY });
     }
     return this.view();
   }

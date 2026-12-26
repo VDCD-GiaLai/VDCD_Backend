@@ -19,6 +19,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger,
+    // Cần nguyên văn body để kiểm chữ ký webhook Zalo
+    rawBody: true,
   });
 
   // Trust reverse proxy (Caddy) so rate-limiting & client IP detection use X-Forwarded-For

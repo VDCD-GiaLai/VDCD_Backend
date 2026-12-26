@@ -14,6 +14,7 @@ import {
 import { ChatbotService } from './chatbot.service';
 import { ChatbotSettingsService } from './chatbot-settings.service';
 import { KnowledgeService } from './knowledge.service';
+import { ZaloService } from './zalo.service';
 
 @Module({
   imports: [
@@ -22,6 +23,11 @@ import { KnowledgeService } from './knowledge.service';
     LeadModule,
   ],
   controllers: [ChatbotWebhookController, ChatbotAdminController],
-  providers: [ChatbotService, ChatbotSettingsService, KnowledgeService],
+  providers: [
+    ChatbotService,
+    ChatbotSettingsService,
+    KnowledgeService,
+    ZaloService,
+  ],
 })
 export class ChatbotModule {}

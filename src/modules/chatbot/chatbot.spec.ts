@@ -5,6 +5,7 @@ import {
   withoutPromise,
 } from './chatbot.service';
 import { cosine, textOf } from './knowledge.service';
+import { ZaloService, zaloSignature } from './zalo.service';
 
 const redis = () => {
   const kv = new Map<string, unknown>();
@@ -159,5 +160,130 @@ describe('chatbot', () => {
     ).toEqual(['Xin chào']);
     expect(cosine([1, 0], [1, 0])).toBeCloseTo(1);
     expect(cosine([1, 0], [0, 1])).toBe(0);
+  });
+});
+
+function zalo(inboxReplies: unknown[] = [], zaloReply = { error: 0 }) {
+  const client = redis();
+  const calls: { url: string; init: RequestInit }[] = [];
+  global.fetch = jest.fn((url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    if (url.includes('oauth.zaloapp.com'))
+      return Promise.resolve(
+        Response.json({
+          access_token: 'access',
+          refresh_token: 'refresh-2',
+          expires_in: '3600',
+        }),
+      );
+    if (url.includes('openapi.zalo.me'))
+      return Promise.resolve(Response.json(zaloReply));
+    return Promise.resolve(
+      Response.json(
+        init.method === 'GET' ? inboxReplies : { id: 9, source_id: '123' },
+      ),
+    );
+  });
+  const saveZaloTokens = jest.fn();
+  const service = new ZaloService(
+    {
+      config: () =>
+        Promise.resolve({
+          chatwootUrl: 'http://chat.test',
+          botToken: 'bot-token',
+          zaloAppId: '111',
+          zaloAppSecret: 'app-secret',
+          zaloOaSecret: 'oa-secret',
+          zaloRefreshToken: 'refresh-1',
+          zaloInbox: 'inbox-identifier',
+        }),
+      zaloAccessToken: () => Promise.resolve(''),
+      saveZaloTokens,
+    } as never,
+    { getClient: () => client } as never,
+  );
+  return { service, calls, saveZaloTokens };
+}
+
+const fromUser = {
+  event_name: 'user_send_text',
+  timestamp: '1700000000000',
+  sender: { id: '123' },
+  message: { msg_id: 'm1', text: 'xin chào' },
+};
+
+const toUser = {
+  id: 5,
+  event: 'message_created',
+  message_type: 'outgoing',
+  content: 'Dạ em chào anh/chị',
+  account: { id: 1 },
+  conversation: { id: 9, contact_inbox: { source_id: '123' } },
+};
+
+describe('Zalo', () => {
+  it('chỉ nhận đúng chữ ký', async () => {
+    const { service } = zalo();
+    const raw = JSON.stringify(fromUser);
+    const good = zaloSignature('111', raw, fromUser.timestamp, 'oa-secret');
+    await expect(service.verify(good, raw, fromUser)).resolves.toBe(true);
+    await expect(service.verify(good, `${raw} `, fromUser)).resolves.toBe(
+      false,
+    );
+    await expect(service.verify(undefined, raw, fromUser)).resolves.toBe(false);
+  });
+
+  it('đưa tin khách vào hộp thư Chatwoot một lần', async () => {
+    const { service, calls } = zalo([{ id: 7 }]);
+    await service.receive(fromUser);
+    await service.receive(fromUser);
+    expect(calls).toHaveLength(3);
+    expect(calls[2].url).toContain(
+      '/inboxes/inbox-identifier/contacts/123/conversations/7/messages',
+    );
+    expect(calls[2].init.body).toContain('xin chào');
+  });
+
+  it('bỏ qua mã người gửi lạ, không ghép vào đường dẫn', async () => {
+    const { service, calls } = zalo();
+    await service.receive({ ...fromUser, sender: { id: '../../x' } });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('gửi trả lời ra Zalo và lưu refresh token mới', async () => {
+    const { service, calls, saveZaloTokens } = zalo();
+    await service.send(toUser);
+    await service.send({ ...toUser, id: 6, private: true });
+    expect(calls.map((c) => new URL(c.url).hostname)).toEqual([
+      'oauth.zaloapp.com',
+      'openapi.zalo.me',
+    ]);
+    expect(saveZaloTokens).toHaveBeenCalledWith('refresh-2', 'access', 3600);
+  });
+
+  it('Zalo báo lỗi thì ghi chú cho nhân viên', async () => {
+    const { service, calls } = zalo([], { error: -230 });
+    await service.send(toUser);
+    expect(calls.at(-1)?.url).toContain('/conversations/9/messages');
+    expect(calls.at(-1)?.init.body).toContain('CHƯA gửi được');
+  });
+});
+
+describe('Email', () => {
+  it('chỉ soạn nháp nội bộ rồi chuyển người', async () => {
+    const { service, calls, createFromChat } = setup({
+      reply: 'Chào',
+      handoff: false,
+      phone: '0905000111',
+    });
+    await service.accept({
+      ...incoming('số tôi 0905000111', 1),
+      conversation: { id: 7, status: 'pending', channel: 'Channel::Email' },
+    });
+    expect(calls.map((c) => c.body)).toEqual([
+      expect.objectContaining({ private: true }),
+      { status: 'open' },
+    ]);
+    expect(createFromChat).not.toHaveBeenCalled();
   });
 });
